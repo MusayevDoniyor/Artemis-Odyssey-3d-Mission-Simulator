@@ -1,0 +1,50 @@
+{
+ "size": 1024,
+ "levels": [
+  {
+   "file": "mouton_0.bin",
+   "cell": 2.5,
+   "min": -283.593,
+   "max": 76.395
+  },
+  {
+   "file": "mouton_1.bin",
+   "cell": 10.0,
+   "min": -1650.701,
+   "max": 76.395
+  },
+  {
+   "file": "mouton_2.bin",
+   "cell": 80.0,
+   "min": -8316.03,
+   "max": 638.542
+  },
+  {
+   "file": "mouton_3.bin",
+   "cell": 640.0,
+   "min": -12172.51,
+   "max": 621.992
+  },
+  {
+   "file": "mouton_4.bin",
+   "cell": 2560.0,
+   "min": -15350.787,
+   "max": 505.179
+  }
+ ],
+ "latitude": -85.439,
+ "longitude": 32.211,
+ "elevation": 6387,
+ "aim": [
+  -141.3,
+  47.7
+ ],
+ "sun": {
+  "elevation": 4.12,
+  "azimuth": -125.0
+ },
+ "earth": {
+  "elevation": 3.86,
+  "azimuth": 147.8
+ }
+}

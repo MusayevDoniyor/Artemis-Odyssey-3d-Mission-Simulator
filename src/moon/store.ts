@@ -1,0 +1,39 @@
+import type { Assist, MoonSnapshot } from '../sim/lunar/mission';
+import type { ExSnapshot } from '../sim/world/expedition';
+import type { GiantId } from '../sim/world/giants';
+import type { WorldId } from '../sim/world/worlds';
+
+export type Mode = 'moon' | 'mars' | 'free';
+const key = (mode: Mode | 'dock' | 'dive') => `artemisWorlds.${mode}.v2`;
+
+export interface Checkpoint {
+  label: string;
+  state: MoonSnapshot | ExSnapshot;
+}
+export interface Saved {
+  best: Partial<Record<Assist, number>>;
+  /** Last checkpoint of an unfinished mission. */
+  checkpoint: Checkpoint | null;
+  /** Worlds landed on in free flight. */
+  visited: Array<WorldId | GiantId>;
+  /** Best race time at each place, seconds. */
+  laps: Record<string, number>;
+}
+
+export function loadSaved(mode: Mode | 'dock' | 'dive'): Saved {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Partial<Saved> | null;
+    if (raw && typeof raw.best === 'object') return { best: raw.best ?? {}, checkpoint: raw.checkpoint ?? null, visited: raw.visited ?? [], laps: raw.laps ?? {} };
+  } catch {
+    // Storage may be blocked or damaged; start clean.
+  }
+  return { best: {}, checkpoint: null, visited: [], laps: {} };
+}
+
+export function save(mode: Mode | 'dock' | 'dive', next: Saved): void {
+  try {
+    localStorage.setItem(key(mode), JSON.stringify(next));
+  } catch {
+    // Private mode or full storage: the game still works, it just forgets.
+  }
+}

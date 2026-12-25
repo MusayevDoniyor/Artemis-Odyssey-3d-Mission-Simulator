@@ -28,3 +28,23 @@ All production assets are optimized (`gltf-transform`, WebP compression, audio n
 | 2026-11-16 | TDRS Communication Satellite | https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Tracking%20and%20Data%20Relay%20Satellite%20(TDRS)/Tracking%20and%20Data%20Relay%20Satellite%20(TDRS).glb | GLB / 96.8 KB | Public Domain (NASA) |
 | 2026-11-16 | Voyager 1 & 2 Probe | https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Voyager/Voyager.glb | GLB / 285 KB | Public Domain (NASA) |
 | 2026-11-16 | Perseverance Mars Rover | https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Perseverance/Perseverance.glb | GLB / 1.55 MB (optimized) | Public Domain (NASA) |
+| 2026-12-24 | Orion Crew Module (scaled to 5.02 m, 30k triangles, Draco) | https://github.com/nasa/NASA-3D-Resources | STL / 2.59 MB | Public Domain (NASA) |
+| 2026-12-24 | RS-25 nozzle, from SLS Block 1 (GNC markings) (straightened, 14k triangles, Draco) | https://github.com/nasa/NASA-3D-Resources | BLEND in 7z / 14.2 MB | Public Domain (NASA) |
+| 2026-12-24 | Mobile Launcher (scaled to 121.7 m, Draco) | https://github.com/nasa/NASA-3D-Resources | GLB / 198 KB | Public Domain (NASA) |
+| 2026-12-24 | Mons Mouton (Site 20) 5 m elevation, for the landing area | https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site20/Site20_final_adj_5mpp_surf.tif | TIF / 41 MB | Public Domain (NASA) |
+| 2026-12-24 | South pole 80 m elevation, 80 to 90 degrees S | https://pgda.gsfc.nasa.gov/data/LOLA_20mpp/LDEM_80S_80MPP_ADJ.TIF | TIF / 189 MB | Public Domain (NASA) |
+| 2026-12-24 | Global Moon elevation, 16 pixels per degree | https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/LDEM_16.IMG | IMG / 33 MB | Public Domain (NASA / MIT) |
+| 2026-12-24 | Z-2 Spacesuit (colour map at 1024 px, Draco) | https://github.com/nasa/NASA-3D-Resources | GLB / 16.9 MB | Public Domain (NASA) |
+| 2026-12-24 | Mars elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_MGS_MOLA_DEM_mosaic_global_463m.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Mercury elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mercury_Messenger_USGS_DEM_Global_665m_v2.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Venus elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Venus_Magellan_Topography_Global_4641m_v02.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Ceres elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Pluto elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Pluto_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Mars colour | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars_Viking_ClrMosaic_global_925m.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Mercury colour | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mercury_MESSENGER_MDIS_Basemap_MD3Color_Mosaic_Global_665m.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Venus colour | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Venus_Magellan_C3-MDIR_Colorized_Global_Mosaic_4641m.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Ceres picture | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Pluto picture | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Jezero 1 m elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Jezero 20 m elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/CTX/JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-24 | Mars 200 m elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif | TIF, read in parts | Public Domain (NASA / USGS) |

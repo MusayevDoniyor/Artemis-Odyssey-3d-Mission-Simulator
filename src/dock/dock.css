@@ -1,0 +1,12 @@
+.ad-cross { position: absolute; z-index: 2; right: 24px; top: 96px; width: 190px; margin: 0; padding: 12px; background: var(--plate); text-align: center; font-size: 12px; color: var(--dim); }
+.ad-cross svg { display: block; width: 100%; fill: none; stroke: var(--rule); stroke-width: 0.8; }
+.ad-cross .catch { stroke: var(--line); }
+.ad-cross .drift { stroke: var(--line); stroke-width: 1.6; }
+.ad-cross .dot { fill: var(--signal); stroke: none; }
+.ad-cross .dot.good { fill: var(--line); }
+@media (max-width: 900px) {
+  .ad-cross { top: auto; bottom: 230px; right: 12px; width: 130px; }
+}
+.ad-depth { text-align: left; }
+.ad-depth text { fill: var(--line); stroke: none; font-size: 11px; }
+.ad-depth .dim { fill: var(--dim); font-size: 10px; }
