@@ -25,7 +25,9 @@ export class RocketScene extends FlightScene {
   }
   async load(): Promise<void> {
     this.crew = await loadCrewModule(this.m);
-    if (!this.disposed) this.put();
+    if (this.disposed) return;
+    this.put();
+    await this.warm();
   }
   /** Stands a fresh rocket on the pad. */
   private put() {

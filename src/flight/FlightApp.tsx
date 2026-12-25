@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { LOSSES, STEPS } from './content';
 import { Controls } from './Controls';
-import { Engine } from './engine';
-import { Hud } from './Hud';
+import type { Engine } from './engine';
 import { loadSaved } from '../moon/store';
+import { loadSaved as loadFlight } from './store';
 import './flight.css';
+
+// The menu shows at once; the 3D engine and the instruments follow on their own.
+const engineFile = import('./engine');
+const hudFile = import('./Hud');
+const Hud = lazy(() => hudFile.then(({ Hud }) => ({ default: Hud })));
 
 export default function FlightApp() {
   const gl = useRef<HTMLCanvasElement>(null);
@@ -13,21 +18,29 @@ export default function FlightApp() {
   const [engine, setEngine] = useState<Engine | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
-    const e = new Engine(gl.current!, map.current!, redraw);
-    setEngine(e);
-    const watch = new ResizeObserver(() => e.scene.resize(gl.current!.clientWidth, gl.current!.clientHeight));
-    watch.observe(gl.current!);
+    let e: Engine | null = null;
+    let gone = false;
+    const watch = new ResizeObserver(() => e?.scene.resize(gl.current!.clientWidth, gl.current!.clientHeight));
+    engineFile.then(({ Engine }) => {
+      if (gone) return;
+      e = new Engine(gl.current!, map.current!, redraw);
+      setEngine(e);
+      watch.observe(gl.current!);
+    }).catch(() => setFailed(true));
     const wheel = (ev: WheelEvent) => {
       ev.preventDefault();
-      e.map.zoom = Math.min(400, Math.max(0.5, e.map.zoom * Math.exp(-ev.deltaY * 0.0012)));
+      if (e) e.map.zoom = Math.min(400, Math.max(0.5, e.map.zoom * Math.exp(-ev.deltaY * 0.0012)));
     };
     const canvas = map.current!;
     canvas.addEventListener('wheel', wheel, { passive: false });
     return () => {
+      gone = true;
       watch.disconnect();
       canvas.removeEventListener('wheel', wheel);
-      e.dispose();
+      e?.dispose();
     };
   }, []);
 
@@ -35,9 +48,11 @@ export default function FlightApp() {
   const debrief = engine?.screen === 'debrief';
   const main = debrief && engine.mission.flight ? 'map' : inOrbit ? engine.view : 'ship';
   const showBoth = inOrbit;
+  const title = !engine || engine.screen === 'title';
 
   return (
-    <div className="af" ref={stage}>
+    <div className={`af ${engine?.ready ? '' : 'af-wait'}`} ref={stage}>
+      {title && <img className="af-poster" src="/assets/posters/home.webp" alt="" />}
       <canvas ref={gl} className={main === 'ship' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Spacecraft view" />
       <canvas ref={map} className={main === 'map' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Orbit map" />
       {showBoth && (
@@ -46,9 +61,10 @@ export default function FlightApp() {
         </button>
       )}
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
-      {engine?.screen === 'title' && <Title engine={engine} />}
+      {failed && <p className="af-error" role="alert">The game could not be loaded. Check your connection and reload the page.</p>}
+      {title && <Title engine={engine} />}
       {engine?.screen === 'briefing' && <Briefing engine={engine} />}
-      {engine?.screen === 'flight' && engine.mission.phase !== 'done' && <Hud engine={engine} />}
+      {engine?.screen === 'flight' && engine.mission.phase !== 'done' && <Suspense><Hud engine={engine} /></Suspense>}
       {debrief && <Debrief engine={engine} />}
     </div>
   );
@@ -67,8 +83,9 @@ const PLACES = [
   { href: '?mission=solar', name: 'Solar system', text: 'Every planet where it is today. Fly to one and look around' },
 ];
 
-function Title({ engine }: { engine: Engine }) {
-  const { best, checkpoint } = engine.saved;
+function Title({ engine }: { engine: Engine | null }) {
+  const [{ best, checkpoint }] = useState(loadFlight);
+  const ready = !!engine?.ready;
   const [pilot, setPilot] = useState(false);
   if (pilot) {
     return (
@@ -77,21 +94,21 @@ function Title({ engine }: { engine: Engine }) {
         <p className="af-lead">Fly four astronauts around the Moon and bring them home. Real rocket, real distances, real gravity.</p>
         <div className="af-choices">
           {checkpoint && (
-            <button className="af-choice af-primary" disabled={!engine.ready} onClick={() => engine.resume(checkpoint)}>
+            <button className="af-choice af-primary" disabled={!ready} onClick={() => engine!.resume(checkpoint)}>
               <b>Continue</b>
               <span>{checkpoint.label}</span>
             </button>
           )}
-          <button className={`af-choice ${checkpoint ? '' : 'af-primary'}`} disabled={!engine.ready} onClick={() => engine.brief('cadet')}>
+          <button className={`af-choice ${checkpoint ? '' : 'af-primary'}`} disabled={!ready} onClick={() => engine!.brief('cadet')}>
             <b>Cadet</b>
             <span>Guidance marks, hints, automatic engine cutoff{best.cadet !== undefined && `. Best ${best.cadet}`}</span>
           </button>
-          <button className="af-choice" disabled={!engine.ready} onClick={() => engine.brief('engineer')}>
+          <button className="af-choice" disabled={!ready} onClick={() => engine!.brief('engineer')}>
             <b>Engineer</b>
             <span>Instruments only. You point, you time, you cut off{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
           </button>
         </div>
-        {!engine.ready && !engine.error && <p className="af-note" role="status">Loading the vehicle…</p>}
+        {!ready && !engine?.error && <p className="af-note" role="status">Loading the vehicle…</p>}
         <div><button className="af-quiet" onClick={() => setPilot(false)}>All missions</button></div>
       </main>
     );

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, materials } from '../flight/craft';
 import { MouseLook } from '../game/look';
+import { roomLight, warm, warmBloom } from '../game/warm';
 import { getSharedGLTFLoader } from '../flight/loader';
 import { clamp } from '../sim/artemis2/constants';
 import { FLAT } from '../sim/lunar/mission';
@@ -101,6 +101,8 @@ export class MoonScene {
   onLook: ((dx: number, dy: number) => void) | null = null;
   private me!: Suit;
   readonly mouse: MouseLook;
+  private bloom: UnrealBloomPass;
+  private room: Promise<THREE.Texture>;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -112,12 +114,11 @@ export class MoonScene {
     const samples = window.devicePixelRatio > 1.2 ? 2 : 4;
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }));
     this.composer.addPass(new RenderPass(this.scene, this.cam));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.8));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.8);
+    this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.room = roomLight(this.renderer);
     this.scene.environmentIntensity = 0.12;
-    pmrem.dispose();
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
@@ -165,6 +166,15 @@ export class MoonScene {
     this.mound = buildMound();
     this.scene.add(this.mound, ...this.finds);
     if (this.rovers.robot) this.scene.add(this.rovers.robot.root);
+    // The models compile while the ground is still downloading.
+    void this.warm();
+  }
+  /** Prepares everything in the scene for drawing without freezing the page. */
+  async warm(): Promise<void> {
+    this.scene.environment = await this.room;
+    if (this.disposed) return;
+    const target = this.composer.readBuffer;
+    await Promise.all([warmBloom(this.renderer, this.bloom), warm(this.renderer, target, this.scene, this.cam)]);
   }
   /** Replaces the ground and sky. The memory of the previous world is given back first. */
   show(land: LandingSite): void {

@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect } from 'react';
+import { useEngine } from '../game/useEngine';
 import '../flight/flight.css';
 import '../moon/moon.css';
 import { Frame, Hold, Read, Report } from '../dock/parts';
@@ -17,34 +18,21 @@ const TIPS: Record<Failure, string> = {
 };
 
 export default function LaunchApp({ rocket }: { rocket: string | null }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [engine, setEngine] = useState<LaunchEngine | null>(null);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    const spec = rocketById(rocket);
-    document.title = `Artemis Odyssey: launch ${spec.name}`;
-    const e = new LaunchEngine(canvas.current!, spec, redraw);
-    setEngine(e);
-    const watch = new ResizeObserver(() => e.scene.resize(canvas.current!.clientWidth, canvas.current!.clientHeight));
-    watch.observe(canvas.current!);
-    return () => {
-      watch.disconnect();
-      e.dispose();
-    };
-  }, [rocket]);
+  const { canvas, engine } = useEngine((c, redraw) => new LaunchEngine(c, rocketById(rocket), redraw), rocket);
+  useEffect(() => { document.title = `Artemis Odyssey: launch ${rocketById(rocket).name}`; }, [rocket]);
   return (
-    <div className="af">
+    <div className={`af ${engine?.ready ? '' : 'af-wait'}`}>
       <canvas ref={canvas} className="af-main" aria-label="Rocket on its launch pad" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
-      {engine?.screen === 'title' && <Title engine={engine} />}
+      {(!engine || engine.screen === 'title') && <Title engine={engine} rocket={rocket} />}
       {engine?.screen === 'flight' && <Hud engine={engine} />}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
     </div>
   );
 }
 
-function Title({ engine }: { engine: LaunchEngine }) {
-  const { spec } = engine;
+function Title({ engine, rocket }: { engine: LaunchEngine | null; rocket: string | null }) {
+  const spec = rocketById(rocket);
   const best = bestOf(spec.id);
   const weak = thrustToWeight(spec) < 1.02;
   return (
@@ -52,12 +40,12 @@ function Title({ engine }: { engine: LaunchEngine }) {
       <h1>{spec.id === 'own' ? 'Launch your rocket' : `Launch ${spec.name}`}</h1>
       <p className="af-lead">{num(liftoffMass(spec) / 1000)} tonnes on the pad, {num(spec.load.mass / 1000, 1)} of them to orbit. The rest is there to get it moving.</p>
       <div className="af-choices">
-        <button className="af-choice af-primary" disabled={!engine.ready || weak} onClick={() => engine.start()}>
+        <button className="af-choice af-primary" disabled={!engine?.ready || weak} onClick={() => engine!.start()}>
           <b>Go to the pad</b><span>{weak ? FAILED.weak : `Push is ${num(thrustToWeight(spec), 2)} times its weight${best !== undefined ? `. Best ${best}` : ''}`}</span>
         </button>
         <a className="af-choice" href={`?mission=hangar&open=${spec.id}`}><b>Hangar</b><span>Take it apart, or build your own</span></a>
       </div>
-      {!engine.ready && !engine.error && <p className="af-note" role="status">Rolling the rocket out…</p>}
+      {!engine?.ready && !engine?.error && <p className="af-note" role="status">Rolling the rocket out…</p>}
       <details className="af-tools"><summary>Other rockets</summary>
         <p className="af-row">{[...ROCKETS.map((r) => [r.id, r.name]), ['own', 'Your own']].filter(([id]) => id !== spec.id).map(([id, name]) => <a key={id} href={`?mission=launch&rocket=${id}`}>{name}</a>)}</p>
       </details>

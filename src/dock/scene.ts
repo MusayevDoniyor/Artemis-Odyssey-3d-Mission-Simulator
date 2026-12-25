@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, makePlume, materials, type Plume } from '../flight/craft';
+import { roomLight, warm, warmBloom } from '../game/warm';
 import { MouseLook } from '../game/look';
 import { buildLander } from '../moon/lander';
 import { clamp, EARTH } from '../sim/artemis2/constants';
@@ -28,6 +28,8 @@ export class DockScene {
   onGraphicsLost: (() => void) | null = null;
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
+  private bloom: UnrealBloomPass;
+  private room: Promise<THREE.Texture>;
   private space = new THREE.Scene();
   private near = new THREE.Scene();
   private spaceCam = new THREE.PerspectiveCamera(44, 1, 0.001, 60);
@@ -57,12 +59,11 @@ export class DockScene {
     pass.clear = false;
     pass.clearDepth = true;
     this.composer.addPass(pass);
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.7));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.7);
+    this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.near.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.room = roomLight(this.renderer);
     this.near.environmentIntensity = 0.22;
-    pmrem.dispose();
     this.buildSpace();
     const sun = new THREE.DirectionalLight(0xfff4e2, 3.3);
     sun.position.copy(SUN).multiplyScalar(90);
@@ -105,6 +106,10 @@ export class DockScene {
         this.jets.push({ plume, axis, sign });
       }
     }
+    this.near.environment = await this.room;
+    if (this.gone) return;
+    const target = this.composer.readBuffer;
+    await Promise.all([warmBloom(this.renderer, this.bloom), warm(this.renderer, target, this.space, this.spaceCam), warm(this.renderer, target, this.near, this.cam)]);
   }
   private buildSpace() {
     const loader = new THREE.TextureLoader();

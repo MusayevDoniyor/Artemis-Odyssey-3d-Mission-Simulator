@@ -43,6 +43,11 @@
 .af small { font-size: 12px; opacity: 0.75; }
 .af canvas { touch-action: none; }
 .af-main { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A still of the scene stands in until the 3D view is ready, then the view fades in over it. */
+.af-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.af canvas.af-main { transition: opacity 0.5s; }
+.af-wait canvas.af-main { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .af canvas.af-main { transition: none; } }
 .af-hidden { position: absolute; width: 1px; height: 1px; visibility: hidden; }
 .af-inset { position: absolute; left: 24px; bottom: 24px; width: 272px; height: 172px; border: 1px solid var(--rule); z-index: 3; }
 .af .af-swap { position: absolute; left: 24px; bottom: 196px; width: 272px; text-align: left; background: var(--plate); z-index: 3; font-size: 13px; }

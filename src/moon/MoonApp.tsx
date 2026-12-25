@@ -1,37 +1,28 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useEngine } from '../game/useEngine';
 import '../flight/flight.css';
 import { MoonMission } from '../sim/lunar/mission';
 import { Atlas } from './Atlas';
 import { EX_LOSSES, LOSSES } from './content';
 import { MoonEngine } from './engine';
 import { Hud, MoonKeys } from './Hud';
-import type { Mode } from './store';
+import { loadSaved, type Mode } from './store';
 import './moon.css';
 
 const TITLES = { moon: 'land on the Moon', mars: 'Perseverance on Mars', free: 'free flight' };
 
 export default function MoonApp({ mode, world }: { mode: Mode; world: string | null }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [engine, setEngine] = useState<MoonEngine | null>(null);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-
-  useEffect(() => {
-    document.title = `Artemis Odyssey: ${TITLES[mode]}`;
-    const e = new MoonEngine(canvas.current!, mode, redraw);
-    setEngine(e);
-    const watch = new ResizeObserver(() => e.scene.resize(canvas.current!.clientWidth, canvas.current!.clientHeight));
-    watch.observe(canvas.current!);
-    return () => {
-      watch.disconnect();
-      e.dispose();
-    };
-  }, [mode]);
+  const { canvas, engine } = useEngine((c, redraw) => new MoonEngine(c, mode, redraw), mode);
+  useEffect(() => { document.title = `Artemis Odyssey: ${TITLES[mode]}`; }, [mode]);
 
   return (
-    <div className="af">
+    <div className={`af ${engine?.ready ? '' : 'af-wait'}`}>
+      {mode !== 'free' && engine?.screen !== 'flight' && <img className="af-poster" src={`/assets/posters/${mode}.webp`} alt="" />}
       <canvas ref={canvas} className="af-main" aria-label="View of the craft and the ground" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
-      {engine?.screen === 'title' && (mode === 'free' ? <Atlas engine={engine} world={world} /> : <Title engine={engine} />)}
+      {mode === 'free'
+        ? engine?.screen === 'title' && <Atlas engine={engine} world={world} />
+        : (!engine || engine.screen === 'title') && <Title engine={engine} mode={mode} />}
       {engine?.screen === 'flight' && <Hud engine={engine} />}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
       {engine?.curtain && <div className="am-curtain" role="status"><p>{engine.curtain}</p></div>}
@@ -52,27 +43,27 @@ const INTRO = {
   },
 };
 
-function Title({ engine }: { engine: MoonEngine }) {
-  const { best, checkpoint } = engine.saved;
-  const text = INTRO[engine.mode as 'moon' | 'mars'];
+function Title({ engine, mode }: { engine: MoonEngine | null; mode: 'moon' | 'mars' }) {
+  const [{ best, checkpoint }] = useState(() => loadSaved(mode));
+  const text = INTRO[mode];
   return (
     <main className="af-title">
       <h1>{text.title}</h1>
       <p className="af-lead">{text.lead}</p>
       <div className="af-choices">
         {checkpoint && (
-          <button className="af-choice af-primary" disabled={!engine.ready} onClick={() => engine.resume(checkpoint)}>
+          <button className="af-choice af-primary" disabled={!engine?.ready} onClick={() => engine!.resume(checkpoint)}>
             <b>Continue</b><span>{checkpoint.label}</span>
           </button>
         )}
-        <button className={`af-choice ${checkpoint ? '' : 'af-primary'}`} disabled={!engine.ready} onClick={() => engine.start('cadet')}>
+        <button className={`af-choice ${checkpoint ? '' : 'af-primary'}`} disabled={!engine?.ready} onClick={() => engine!.start('cadet')}>
           <b>Cadet</b><span>{text.cadet}{best.cadet !== undefined && `. Best ${best.cadet}`}</span>
         </button>
-        <button className="af-choice" disabled={!engine.ready} onClick={() => engine.start('engineer')}>
+        <button className="af-choice" disabled={!engine?.ready} onClick={() => engine!.start('engineer')}>
           <b>Engineer</b><span>{text.engineer}{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
         </button>
       </div>
-      {!engine.ready && !engine.error && <p className="af-note" role="status">Loading the landing site…</p>}
+      {!engine?.ready && !engine?.error && <p className="af-note" role="status">Loading the landing site…</p>}
       <details className="af-tools">
         <summary>Controls</summary>
         <MoonKeys />

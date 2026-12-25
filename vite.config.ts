@@ -27,12 +27,6 @@ export default defineConfig(() => {
             ) {
               return "vendor-react";
             }
-            if (id.includes("src/three/models")) {
-              return "three-models";
-            }
-            if (id.includes("src/three/SpaceSceneManager")) {
-              return "three-scenemanager";
-            }
           },
         },
       },

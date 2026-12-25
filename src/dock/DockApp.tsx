@@ -1,4 +1,6 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useEngine } from '../game/useEngine';
+import { loadSaved } from '../moon/store';
 import '../flight/flight.css';
 import '../moon/moon.css';
 import { clamp } from '../sim/artemis2/constants';
@@ -33,25 +35,13 @@ const TEXT: Record<Exclude<DockStep, 'done'>, Text> = {
 };
 
 export default function DockApp() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [engine, setEngine] = useState<DockEngine | null>(null);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    document.title = 'Artemis Odyssey: docking';
-    const e = new DockEngine(canvas.current!, redraw);
-    setEngine(e);
-    const watch = new ResizeObserver(() => e.scene.resize(canvas.current!.clientWidth, canvas.current!.clientHeight));
-    watch.observe(canvas.current!);
-    return () => {
-      watch.disconnect();
-      e.dispose();
-    };
-  }, []);
+  const { canvas, engine } = useEngine((c, redraw) => new DockEngine(c, redraw), null);
+  useEffect(() => { document.title = 'Artemis Odyssey: docking'; }, []);
   return (
-    <div className="af">
+    <div className={`af ${engine?.ready ? '' : 'af-wait'}`}>
       <canvas ref={canvas} className="af-main" aria-label="Orion and the lander above Earth" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
-      {engine?.screen === 'title' && <Title engine={engine} />}
+      {(!engine || engine.screen === 'title') && <Title engine={engine} />}
       {engine?.screen === 'flight' && engine.mission.step !== 'done' && <Hud engine={engine} step={engine.mission.step} />}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
       {engine?.curtain && <div className="am-curtain" role="status"><p>{engine.curtain}</p></div>}
@@ -59,21 +49,21 @@ export default function DockApp() {
   );
 }
 
-function Title({ engine }: { engine: DockEngine }) {
-  const { best } = engine.saved;
+function Title({ engine }: { engine: DockEngine | null }) {
+  const [{ best }] = useState(() => loadSaved('dock'));
   return (
     <main className="af-title">
       <h1>Dock in orbit</h1>
       <p className="af-lead">Bring Orion to a Moon lander above Earth and join them, ring to ring. The last rehearsal before a landing.</p>
       <div className="af-choices">
-        <button className="af-choice af-primary" disabled={!engine.ready} onClick={() => engine.start('cadet')}>
+        <button className="af-choice af-primary" disabled={!engine?.ready} onClick={() => engine!.start('cadet')}>
           <b>Cadet</b><span>The computer flies, you give the orders{best.cadet !== undefined && `. Best ${best.cadet}`}</span>
         </button>
-        <button className="af-choice" disabled={!engine.ready} onClick={() => engine.start('engineer')}>
+        <button className="af-choice" disabled={!engine?.ready} onClick={() => engine!.start('engineer')}>
           <b>Engineer</b><span>You fly every metre by hand{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
         </button>
       </div>
-      {!engine.ready && !engine.error && <p className="af-note" role="status">Loading the spacecraft…</p>}
+      {!engine?.ready && !engine?.error && <p className="af-note" role="status">Loading the spacecraft…</p>}
       <details className="af-tools"><summary>Controls</summary><DockKeys /></details>
       <p className="af-note">Based on NASA’s plan to test docking near Earth in 2027. Distances and timing are a scenario. Not a NASA product. <a href="/">All missions</a></p>
     </main>

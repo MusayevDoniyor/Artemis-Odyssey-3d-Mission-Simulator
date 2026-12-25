@@ -174,7 +174,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
       }
     }
     this.scene.offset = this.screen === 'title' ? 0.2 : this.screen === 'debrief' && window.innerWidth > 900 ? -0.18 : 0;
-    this.draw(this.paused ? 0 : dt);
+    if (this.ready) this.draw(this.paused ? 0 : dt);
     this.uiAge += dt;
     if (this.uiAge > 0.05) {
       this.uiAge = 0;

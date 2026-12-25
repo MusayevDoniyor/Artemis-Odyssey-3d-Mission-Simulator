@@ -97,12 +97,14 @@ export class MoonEngine {
     try {
       const [land] = await Promise.all([this.mode === 'free' ? null : loadSite(SITES[this.mode]), this.scene.load(this.mode === 'mars')]);
       if (this.gone) return;
-      this.models = true;
       if (land) {
-        this.land = land;
         this.scene.show(land);
+        await this.scene.warm();
+        if (this.gone) return;
+        this.land = land;
         this.backdrop();
       }
+      this.models = true;
     } catch {
       this.error = 'The landing site could not be loaded. Check your connection and reload the page.';
     }
@@ -165,9 +167,12 @@ export class MoonEngine {
     try {
       const land = await buildSite(order);
       if (this.gone) return;
+      this.mission = null;
+      this.scene.show(land);
+      await this.scene.warm();
+      if (this.gone) return;
       this.land = land;
       this.place = place;
-      this.scene.show(land);
       const m = new Expedition('free', assist, this.worldSite());
       this.begin(m, { label: 'Orbit', state: m.snapshot() });
     } catch {

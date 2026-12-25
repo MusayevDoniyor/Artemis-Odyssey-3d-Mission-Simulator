@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -13,6 +12,7 @@ import {
   createEarthNightMaterial, createEarthSurfaceScatteringMaterial, createPlanetAtmosphereMaterial,
 } from '../three/planetMaps';
 import { MouseLook } from '../game/look';
+import { roomLight, warm, warmBloom } from '../game/warm';
 import { SUN_ANGLE } from './sun';
 import { buildCraft, DECK_HEIGHT, type Craft } from './craft';
 
@@ -51,6 +51,9 @@ const steps = (t: number, list: Array<[number, number]>): number => {
 const VIOLENT = new Set<LossCause>(['aero', 'overG', 'srbRecontact', 'burnup', 'moduleAttached', 'chuteTorn']);
 const vec = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
 
+/** Thickness of the air near the ground, for the look only. */
+const HAZE = 0.00009;
+
 export class FlightScene {
   readonly labels: Record<'earth' | 'moon', Label> = {
     earth: { x: 0, y: 0, visible: false }, moon: { x: 0, y: 0, visible: false },
@@ -64,6 +67,8 @@ export class FlightScene {
   protected renderer: THREE.WebGLRenderer;
   protected composer: EffectComposer;
   protected bloom: UnrealBloomPass;
+  private room: Promise<THREE.Texture>;
+  private haze = new THREE.FogExp2(0x9db8d0, HAZE);
   private space = new THREE.Scene();
   protected local = new THREE.Scene();
   private spaceCam = new THREE.PerspectiveCamera(42, 1, 0.0005, 3000);
@@ -132,9 +137,8 @@ export class FlightScene {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.local.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    this.room = roomLight(this.renderer);
+    this.local.fog = this.haze;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
@@ -154,12 +158,11 @@ export class FlightScene {
   async load(): Promise<void> {
     const craft = await buildCraft();
     if (this.disposed) return;
-    this.craft = craft;
     this.body = craft.root;
     this.pivot.add(craft.root);
     craft.launcher.rotation.y = Math.PI;
     this.ground.add(craft.launcher);
-    this.buildPlasma();
+    this.buildPlasma(craft.root);
     const out = (x: number, y: number, z: number, sx = 0, sy = 0, sz = 0) => () => ({ velocity: vec(x, y, z), spin: vec(sx, sy, sz) });
     const part = (object: THREE.Object3D, release: Part['release']): Part => ({ object, attached: true, release });
     this.parts = [
@@ -172,7 +175,17 @@ export class FlightScene {
       part(craft.upper.group, out(0, -2.2, 0, 0, 0, 0.015)),
       part(craft.service.group, out(0, -2.6, 0.6, 0.05, 0, 0.03)),
     ];
-    this.renderer.compile(this.local, this.cam);
+    await this.warm();
+    // Drawing starts here: update() waits for the craft.
+    this.craft = craft;
+  }
+
+  /** Prepares everything for drawing without freezing the page. */
+  protected async warm(): Promise<void> {
+    this.local.environment = await this.room;
+    if (this.disposed) return;
+    const target = this.composer.readBuffer;
+    await Promise.all([warmBloom(this.renderer, this.bloom), warm(this.renderer, target, this.space, this.spaceCam), warm(this.renderer, target, this.local, this.cam)]);
   }
 
   resize(w: number, h: number) {
@@ -384,7 +397,7 @@ export class FlightScene {
     this.local.add(this.ocean);
   }
 
-  private buildPlasma() {
+  private buildPlasma(root: THREE.Object3D) {
     const g = new THREE.LatheGeometry(
       [[0, -0.5], [1.6, -0.35], [2.7, 0.15], [3.0, 1.2], [2.7, 4], [2.1, 10], [1.2, 19], [0.2, 30]].map(([r, h]) => new THREE.Vector2(r, h)), 48
     );
@@ -409,7 +422,7 @@ export class FlightScene {
     );
     this.plasma.position.y = 79.6;
     this.plasma.visible = false;
-    this.craft!.root.add(this.plasma);
+    root.add(this.plasma);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -737,7 +750,8 @@ export class FlightScene {
       this.ocean.material.opacity = 1 - smooth(1500, 5000, e.altitude);
     }
     const hazy = this.ground.visible || this.ocean.visible;
-    this.local.fog = hazy ? (this.local.fog ?? new THREE.FogExp2(0x9db8d0, 0.00009)) : null;
+    // Thin to nothing instead of switching off: that would rebuild every shader in mid-flight.
+    this.haze.density = hazy ? HAZE : 0;
   }
 
   private updateEngines(m: Mission, ignition: number) {
