@@ -8,7 +8,7 @@ import { buildCrewRover, buildStrider, splitWheels } from '../moon/rovers';
 import { dressSuit, suitMesh } from '../moon/suit';
 import { flatGround } from '../sim/lunar/ground';
 import { CREW_ROVER, parkRover, STRIDER } from '../sim/world/rover';
-import type { RocketSpec, Stage } from '../sim/rocket/spec';
+import { burnTime, type RocketSpec, type Stage } from '../sim/rocket/spec';
 import { loadLivery, type Livery } from './livery';
 import { buildRocket } from './rocket';
 
@@ -61,6 +61,8 @@ const FUELS = {
   solid: ['Solid propellant', 'A rubbery mix of fuel and oxidiser. Once lit, it cannot be switched off.'],
 } as const;
 
+const FINS = 'They fold out on the way back and steer the falling stage through the air.';
+
 export function rocketInfo(spec: RocketSpec): Record<string, Info> {
   const info: Record<string, Info> = {};
   const big = spec.stages[0].d;
@@ -83,7 +85,7 @@ export function rocketInfo(spec: RocketSpec): Record<string, Info> {
       name: s.engines === 1 ? 'Engine' : `${s.engines} engines`,
       text: `Fuel and oxygen burn here and rush out of the bell. ${s.sea ? 'The bells are short, because air pressure would tear a long jet apart near the ground.' : 'In empty space the gas can spread, so the bell is wide.'}`,
       facts: [['Belongs to', s.name], ['Push in space', `${n(s.thrust / 1000)} kN`], ['Exhaust speed', `${n(s.isp * 9.80665)} m/s`], ['Lowest throttle', `${n(s.low * 100)}%`]],
-      ask: i === 0 ? 'Which part pushes the rocket off the ground?' : undefined,
+      ask: i === 0 && !spec.straps ? 'Which part pushes the rocket off the ground?' : undefined,
     });
     put('frame', { name: 'Thrust frame', text: 'All the push goes through this ring into the tanks above. It is the strongest piece of the stage.', ask: i === 0 ? 'Which part passes the push of the engines to the tanks?' : undefined });
     put('fuel', { name: 'Fuel tank', text: FUELS[s.fuel][1], facts: [['Fuel', FUELS[s.fuel][0]], ['Propellant in the stage', tonnes(s.prop)], ['Stage when empty', tonnes(s.dry)]], ask: i === 0 ? 'Which tank holds what burns?' : undefined });
@@ -93,8 +95,12 @@ export function rocketInfo(spec: RocketSpec): Record<string, Info> {
     const near = up - step;
     const deco = (id: string, name: string, text: string, away: Away, ask?: string) => { info[`s${i}-${id}`] = { name, text, ask, away }; };
     if (i === 0) {
-      deco('fins', spec.id === 'saturn' ? 'Fins' : 'Grid fins', spec.id === 'saturn' ? 'They slow the turn if an engine fails, which gives the crew time to escape.' : 'They fold out on the way back and steer the falling stage through the air.', { up: spec.id === 'saturn' ? 0 : near, x: col, out: big * 0.5 }, 'Which part steers in the air?');
-      deco('legs', 'Landing legs', 'Four carbon-fibre legs open seconds before touchdown, so the stage can fly again.', { x: col, out: big * 0.8 }, 'Which part lets the stage stand after it comes back?');
+      const [fins, why] = spec.id === 'saturn' ? ['Fins', 'They slow the turn if an engine fails, which gives the crew time to escape.']
+        : spec.id === 'glenn' ? ['Steering fins', 'Four fins near the top turn to steer the falling stage through the air.']
+        : ['Grid fins', FINS];
+      deco('fins', fins, why, { up: spec.id === 'saturn' ? 0 : near, x: col, out: big * 0.5 }, 'Which part steers in the air?');
+      deco('strakes', 'Strakes', 'Two long wings near the foot give the stage lift, so it glides on the way back.', { x: col, out: big * 0.8 }, 'Which part gives the falling stage lift?');
+      deco('legs', 'Landing legs', `${spec.id === 'glenn' ? 'Six' : 'Four'} legs open seconds before touchdown, so the stage can fly again.`, { x: col, out: big * 0.8 }, 'Which part lets the stage stand after it comes back?');
     } else {
       deco('tiles', 'Heat tiles', 'Thousands of ceramic tiles protect the side that meets the air on the way home.', { up: near - step * 2, x: col + big * 0.7 }, 'Which part takes the heat on the way home?');
       deco('flaps', 'Rear flaps', 'They hold the ship steady while it falls belly first.', { up: near - step * 2, x: col, out: big * 0.5 });
@@ -122,13 +128,15 @@ export function rocketInfo(spec: RocketSpec): Record<string, Info> {
   if (spec.straps) {
     const b = spec.straps;
     const out = b.d * 0.15;
-    const x = (-spec.stages.length / 2 - 0.85) * wide;
-    info['b-nozzle'] = { name: 'Booster nozzle', text: 'It steers by swinging a few degrees.', away: { out, x } };
+    const x = (-spec.stages.length / 2 - 1.15) * wide;
+    info['b-nozzle'] = { name: b.engines > 1 ? `${b.engines} engines on each` : 'Booster nozzle', text: b.engines > 1 ? 'They burn from the ground up, together with the core.' : 'It steers by swinging a few degrees.', away: { out, x } };
     info['b-body'] = {
       name: b.count > 2 ? `${b.count} boosters` : 'Boosters', text: `${FUELS[b.fuel][1]} Boosters do the heavy work of the first minutes and then fall away.`,
-      facts: [['Push in space, each', `${n(b.thrust / 1000)} kN`], ['Burn time', `${n((b.prop * b.isp * 9.80665) / b.thrust)} s`], ['Mass each', tonnes(b.dry + b.prop)]],
+      facts: [['Push in space, each', `${n(b.thrust / 1000)} kN`], ['Burn time', `${n(burnTime(b))} s`], ['Mass each', tonnes(b.dry + b.prop)]],
       ask: 'Which part burns out first and falls away?', away: { out, x, up: b.d * 0.6 },
     };
+    info['b-legs'] = { name: 'Landing legs', text: 'Both boosters fly back and land on their own legs, minutes after liftoff.', away: { out: out + b.d * 0.8, x, up: b.d * 0.6 } };
+    info['b-fins'] = { name: 'Grid fins', text: FINS, away: { out: out + b.d * 0.4, x, up: b.d * 0.6 } };
     info['b-nose'] = { name: 'Booster nose', text: 'Parts the air. Small motors here push the empty booster away.', away: { out, x, up: b.d * 1.2 } };
   }
   return info;

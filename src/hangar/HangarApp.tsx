@@ -170,7 +170,9 @@ export default function HangarApp({ open }: { open: string | null }) {
   const choose = (id: string | null) => {
     if (!quiz) return setPicked(id === picked ? null : id);
     if (!id || !quiz.left.length) return;
-    if (id === quiz.left[0]) {
+    // Two stages can each have the part that was asked for.
+    const nameOf = (x: string) => exhibit!.parts.find((p) => p.id === x)!.name;
+    if (nameOf(id) === nameOf(quiz.left[0])) {
       setQuiz({ ...quiz, left: quiz.left.slice(1), right: quiz.right + (quiz.wrong ? 0 : 1), wrong: null });
       setPicked(null);
     } else setQuiz({ ...quiz, wrong: id });

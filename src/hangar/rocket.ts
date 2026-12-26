@@ -100,27 +100,46 @@ function buildStage(m: Mats, s: Stage, index: number, skin: THREE.MeshStandardMa
   return { group: g, frame: [a, b], top, walls };
 }
 
+const add = (on: THREE.Object3D, part: string, ...o: THREE.Object3D[]) => {
+  for (const x of o) x.userData.part = part;
+  on.add(...o);
+};
+/** `n` copies of a thing that stands on the +x side, spread around the stage. */
+const around = (n: number, make: () => THREE.Object3D, part: string, on: THREE.Object3D, turn = 0) => {
+  for (let i = 0; i < n; i++) {
+    const h = new THREE.Group();
+    h.rotation.y = (i / n) * Math.PI * 2 + turn;
+    h.add(make());
+    add(on, part, h);
+  }
+};
+const box = (w: number, h: number, d: number, x: number, y: number, mat: THREE.Material) => {
+  const o = mesh(new THREE.BoxGeometry(w, h, d), mat, y);
+  o.position.x = x;
+  return o;
+};
+/** Folded landing leg, `long` metres. */
+const leg = (r: number, long: number, mat: THREE.Material) => {
+  const o = lathe([[0.5, 0], [0.42, long * 0.53], [0.12, long]], mat, 12);
+  o.scale.z = 1.5;
+  o.scale.x = 0.35;
+  o.position.set(r + 0.06, 1, 0);
+  return o;
+};
+/** What brings a Falcon stage home: folded grid fins at height `y`, and legs. */
+function homing(m: Mats, on: THREE.Object3D, r: number, y: number, part: string) {
+  around(4, () => {
+    const fin = box(1.5, 0.18, 1.9, r + 0.16, y, m.steel);
+    fin.rotation.z = Math.PI / 2 - 0.12;
+    return fin;
+  }, `${part}-fins`, on, Math.PI / 4);
+  around(4, () => leg(r, 9.4, m.dark), `${part}-legs`, on);
+}
+
 /** The parts people know a rocket by. */
 function dress(m: Mats, spec: RocketSpec, stages: Array<{ group: THREE.Group; top: number; frame: number[] }>) {
   const first = stages[0].group;
   const r = spec.stages[0].d / 2;
-  const add = (on: THREE.Group, part: string, ...o: THREE.Object3D[]) => {
-    for (const x of o) x.userData.part = part;
-    on.add(...o);
-  };
-  const around = (n: number, make: () => THREE.Object3D, part: string, on: THREE.Group, turn = 0) => {
-    for (let i = 0; i < n; i++) {
-      const h = new THREE.Group();
-      h.rotation.y = (i / n) * Math.PI * 2 + turn;
-      h.add(make());
-      add(on, part, h);
-    }
-  };
-  const box = (w: number, h: number, d: number, x: number, y: number, mat: THREE.Material) => {
-    const o = mesh(new THREE.BoxGeometry(w, h, d), mat, y);
-    o.position.x = x;
-    return o;
-  };
   if (spec.id === 'saturn') {
     around(4, () => mesh(new THREE.ConeGeometry(1.6, 6.5, 4), m.paint, 5.6).translateX(r + 0.2), 's0-fins', first, Math.PI / 4);
     // Black roll marks, painted in quarters.
@@ -130,20 +149,22 @@ function dress(m: Mats, spec: RocketSpec, stages: Array<{ group: THREE.Group; to
     mark(16.5, 20.5, r, first, 's0-fuel');
     mark(stages[0].top - 4, stages[0].top, r, first, 's0-oxygen');
   }
-  if (spec.id === 'falcon') {
+  if (spec.id === 'falcon' || spec.id === 'heavy') homing(m, first, r, stages[0].top + 1.2, 's0');
+  if (spec.id === 'glenn') {
     around(4, () => {
-      const fin = box(1.5, 0.18, 1.9, r + 0.85, stages[0].top + 1.2, m.steel);
-      fin.rotation.z = Math.PI / 2 - 0.12;
-      fin.position.x = r + 0.16;
+      const fin = mesh(new THREE.CylinderGeometry(0.9, 1.7, 3.6, 4), m.paint, stages[0].top - 3);
+      fin.scale.z = 0.14;
+      fin.rotation.z = -Math.PI / 2;
+      fin.position.x = r + 1.8;
       return fin;
     }, 's0-fins', first, Math.PI / 4);
-    around(4, () => {
-      const leg = lathe([[0.5, 0], [0.42, 5], [0.12, 9.4]], m.dark, 12);
-      leg.scale.z = 1.5;
-      leg.scale.x = 0.35;
-      leg.position.set(r + 0.06, 1, 0);
-      return leg;
-    }, 's0-legs', first);
+    around(2, () => {
+      const side = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(3.4, 0), new THREE.Vector2(3.4, 2.5), new THREE.Vector2(0, 13)]);
+      const wing = mesh(new THREE.ExtrudeGeometry(side, { depth: 0.35, bevelEnabled: false }), m.paint, 3);
+      wing.position.set(r - 0.05, 3, -0.17);
+      return wing;
+    }, 's0-strakes', first);
+    around(6, () => leg(r, 11, m.dark), 's0-legs', first, Math.PI / 6);
   }
   if (spec.id === 'starship') {
     around(4, () => box(1.2, 0.25, 2.6, r + 0.6, stages[0].top - 3, m.steel), 's0-fins', first, Math.PI / 4);
@@ -174,14 +195,13 @@ function buildStrap(m: Mats, spec: RocketSpec, skin: THREE.Material, plumes: Plu
   const part = sections(g);
   const r = s.d / 2;
   const deep = s.bell * 2.3;
-  const chambers = spec.id === 'soyuz' ? 4 : 1;
-  for (const [x, z] of places(chambers, s.bell, r)) {
+  for (const [x, z] of places(s.engines, s.bell, r)) {
     const n = bell(s.bell, s.bell * 0.35, deep, m.nozzle);
     n.position.set(x, 0, z);
     g.add(n);
   }
   part('b-nozzle');
-  const p = makePlume(chambers > 1 ? r * 0.7 : s.bell * 1.3, r * 38, ...FLAME[s.fuel]);
+  const p = makePlume(s.engines > 1 ? r * 0.7 : s.bell * 1.3, r * 38, ...FLAME[s.fuel]);
   g.add(p.mesh);
   plumes.push(p);
   part('b-nozzle');
@@ -191,11 +211,21 @@ function buildStrap(m: Mats, spec: RocketSpec, skin: THREE.Material, plumes: Plu
   else {
     g.add(tube(r, r, a, s.h - r * 3, skin));
     const n = Math.max(3, Math.round(s.h / (r * 5)));
-    for (let i = 1; i < n; i++) g.add(ring(r + 0.01, a + ((s.h - r * 3 - a) * i) / n, m.dark, 0.05));
+    for (let i = 1; i < n; i++) g.add(ring(r + 0.01, a + ((s.h - r * 3 - a) * i) / n, s.fuel === 'solid' ? m.dark : skin, 0.05));
   }
   part('b-body');
-  if (spec.id !== 'soyuz') g.add(lathe([[r, s.h - r * 3], [r * 0.95, s.h - r * 2.3], [r * 0.55, s.h - r * 0.9], [r * 0.2, s.h - r * 0.15], [0, s.h]], m.paint));
+  if (spec.id !== 'soyuz') {
+    const nose = lathe([[r, s.h - r * 3], [r * 0.95, s.h - r * 2.3], [r * 0.55, s.h - r * 0.9], [r * 0.2, s.h - r * 0.15], [0, s.h]], m.paint);
+    if (spec.id === 'ariane' || spec.id === 'longmarch') {
+      // The tip leans against the core, so that the wind slides past both.
+      const p = nose.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - r * 0.85 * Math.max(0, (p.getY(i) - s.h + r * 3) / (r * 3)) ** 1.6);
+      nose.geometry.computeVertexNormals();
+    }
+    g.add(nose);
+  }
   part('b-nose');
+  if (spec.id === 'heavy') homing(m, g, r, s.h - r * 3 - 1, 'b');
   return g;
 }
 
@@ -338,7 +368,11 @@ function decorate(look: Livery, spec: RocketSpec, stages: Array<ReturnType<typeo
         if (w === walls[0]) y1 = Math.min(y1, 16);
         else y1 -= 4.5;
       }
-      if (spec.id === 'falcon' && i === 0) y0 = Math.max(y0, 11);
+      if (['falcon', 'heavy'].includes(spec.id) && i === 0) y0 = Math.max(y0, 11);
+      if (spec.id === 'glenn' && i === 0) {
+        y0 = Math.max(y0, 16.5);
+        y1 = Math.min(y1, spec.stages[0].h - 5);
+      }
       const edge = Math.min(w.r * 0.35, (y1 - y0) * 0.08);
       return { ...w, y0: y0 + edge, y1: y1 - edge };
     }).sort((a, b) => b.y1 - b.y0 - (a.y1 - a.y0));

@@ -78,7 +78,7 @@ Each mission lists its own keys under **Controls**. The most useful ones:
 
 What is simplified or estimated:
 
-- Rocket masses and thrusts are rounded public figures and have not all been checked against primary sources. Those of Starship are estimates.
+- Rocket masses and thrusts are rounded public figures and have not all been checked against primary sources. Those of Starship and New Glenn are estimates.
 - The number of parachute rings, the colour pattern and the open width are estimates.
 - Dates, timing and work on the ground in the Artemis III, Artemis IV and Mars missions are a scenario.
 
@@ -144,7 +144,7 @@ Artemis Odyssey began as an entry for the NASA Space Apps Challenge: a four-miss
 | Missions | One campaign: Artemis II, III, IV and Mars | The same four, open from the start, plus free flight |
 | Worlds to land on | Moon and Mars | Moon, Mars, Mercury, Venus, Ceres and Pluto, and probes into four giants |
 | Rovers | VIPER with drive, crab, spin and walk modes | Crew rover, walking robot and Perseverance |
-| Rockets to fly | SLS | SLS, Saturn V, Falcon 9, Soyuz 2, Starship and your own |
+| Rockets to fly | SLS | SLS, Saturn V, Falcon 9, Falcon Heavy, Soyuz 2, Ariane 64, Long March 5, New Glenn, Starship and your own |
 | Look | Blue control room | Black plates, white lines, one orange signal |
 
 Only in the earlier game: the TDRS, JWST, Voyager, VIPER and ISS exhibits, with their fact sheets, the astronaut notebook, achievements, and live NASA space weather (DONKI) and biology (OSDR) data.

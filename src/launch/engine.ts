@@ -5,7 +5,8 @@ import { Launch } from '../sim/rocket/launch';
 import type { RocketSpec } from '../sim/rocket/spec';
 import { RocketScene } from './scene';
 
-const FAST = 10;
+/** Fastest time on the way up, and above the air on the last stage, where only speed is left to gain. */
+const [CLIMB, CRUISE] = [10, 25];
 
 export class LaunchEngine extends Cabin<Launch, RocketScene> {
   private beep = 0;
@@ -24,7 +25,11 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
     const m = this.mission;
     if (m.result) return null;
     if (!m.flying) return m.count === null ? 'Launch' : 'Skip the count';
-    return { boosters: 'Drop the boosters', stage: 'Separate the stage', none: m.warp < FAST ? 'Skip ahead' : 'Normal speed' }[m.flight.order ?? 'none'];
+    return { boosters: 'Drop the boosters', stage: 'Separate the stage', none: m.warp < this.fast ? 'Skip ahead' : 'Normal speed' }[m.flight.order ?? 'none'];
+  }
+  private get fast(): number {
+    const { flight: f, spec } = this.mission;
+    return f.stage === spec.stages.length - 1 && f.altitude > 120_000 ? CRUISE : CLIMB;
   }
   protected ordered() {
     if (this.mission.flying) soundSynth.playStageSep();
@@ -32,7 +37,7 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
   protected hurry() {
     const m = this.mission;
     if (!m.flying) m.count = Math.min(m.count ?? 0, 1);
-    else m.warp = m.warp < FAST ? FAST : 1;
+    else m.warp = m.warp < this.fast ? this.fast : 1;
   }
   toggleAutopilot() {
     this.mission.swapPilot();

@@ -52,7 +52,7 @@ function Title({ engine, rocket }: { engine: LaunchEngine | null; rocket: string
         <p className="af-row">{[...ROCKETS.map((r) => [r.id, r.name]), ['own', 'Your own']].filter(([id]) => id !== spec.id).map(([id, name]) => <a key={id} href={`?mission=launch&rocket=${id}`}>{name}</a>)}</p>
       </details>
       <details className="af-tools"><summary>Controls</summary><Keys /></details>
-      <p className="af-note">Masses and thrusts are rounded public figures{spec.id === 'starship' && '; those of Starship are estimates'}. The launch site is NASA’s pad 39B for every rocket. Not a NASA product.</p>
+      <p className="af-note">Masses and thrusts are rounded public figures{spec.rough && `; those of ${spec.name} are estimates`}. The launch site is NASA’s pad 39B for every rocket. Not a NASA product.</p>
     </main>
   );
 }

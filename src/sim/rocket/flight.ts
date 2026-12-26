@@ -1,7 +1,7 @@
 /** Any rocket from the pad to a 200 km orbit: staging, steering, and the ways it can fail. */
 import { airDensity, clamp, DEG, EARTH, G0 } from '../artemis2/constants';
 import { elements } from '../artemis2/gravity';
-import { massAbove, thrustToWeight, type RocketSpec } from './spec';
+import { fade, massAbove, thrustToWeight, type RocketSpec } from './spec';
 
 export type Failure = 'weak' | 'aero' | 'impact' | 'empty';
 export const ORBIT = 200_000;
@@ -64,6 +64,13 @@ export class RocketFlight {
     const used = s.stages[this.stage].prop - this.prop[this.stage];
     return massAbove(s, this.stage) - used - (this.covered ? 0 : s.shed) + (this.straps ? s.straps!.dry * s.straps!.count + this.strapProp : 0);
   }
+  /** Solid boosters fade at the end. Those that share the core's engines ease off before the crew is squeezed too hard. */
+  get strapThrottle(): number {
+    const { straps: b, stages, saves } = this.spec;
+    if (!b || !this.straps || this.strapProp === 0) return 0;
+    if (b.fuel === 'solid') return fade(this.strapProp / (b.prop * b.count));
+    return saves ? clamp((MAX_G * G0 * this.mass - this.throttle * stages[0].thrust) / (b.thrust * b.count), stages[0].low, 1) : 1;
+  }
   /** What SPACE does now, when there is something to do. */
   get order(): 'boosters' | 'stage' | null {
     if (this.result) return null;
@@ -104,8 +111,9 @@ export class RocketFlight {
     }
     if (this.straps && this.strapProp > 0) {
       const b = spec.straps!;
-      push += b.count * (b.thrust - (b.thrust - b.sea) * thick);
-      this.strapProp = Math.max(0, this.strapProp - ((b.count * b.thrust) / (b.isp * G0)) * h);
+      const share = this.strapThrottle;
+      push += share * b.count * (b.thrust - (b.thrust - b.sea) * thick);
+      this.strapProp = Math.max(0, this.strapProp - ((share * b.count * b.thrust) / (b.isp * G0)) * h);
     }
     const wide = Math.max(...spec.stages.map((x) => x.d));
     const area = Math.PI * (wide / 2) ** 2 + (this.straps ? spec.straps!.count * Math.PI * (spec.straps!.d / 2) ** 2 : 0);
@@ -146,8 +154,8 @@ const TURN = { usual: 700, tries: [380, 520, 700, 950, 1300, 1800] };
 export function guide(f: RocketFlight): { pitch: number; throttle: number } {
   const s = f.spec.stages[f.stage];
   const m = f.mass;
-  const throttle = clamp((MAX_G * G0 * m) / s.thrust, s.low, 1);
   const speed = Math.hypot(f.vr, f.wind);
+  const throttle = f.spec.saves && f.straps && speed > 60 ? s.low : clamp((MAX_G * G0 * m) / s.thrust, s.low, 1);
   if (f.altitude < 45_000 && f.stage === 0) {
     if (speed < 60) return { pitch: 0, throttle };
     const want = 90 * (1 - 1 / (1 + (speed - 60) / f.turn));
@@ -165,7 +173,8 @@ export function guide(f: RocketFlight): { pitch: number; throttle: number } {
 }
 export function steer(f: RocketFlight): Controls {
   const g = guide(f);
-  return { turn: clamp((g.pitch - f.pitch) * 1.5, -1, 1), throttle: clamp((g.throttle - f.throttle) * 10, -1, 1) };
+  // Holds still until the empty stage is clear.
+  return { turn: f.coast > 0 ? 0 : clamp((g.pitch - f.pitch) * 1.5, -1, 1), throttle: clamp((g.throttle - f.throttle) * 10, -1, 1) };
 }
 /** Flies to the end with nobody aboard. */
 export function rehearse(spec: RocketSpec, turn: number): RocketFlight {

@@ -132,7 +132,7 @@ export class RocketScene extends FlightScene {
       } else this.detach(model.shed, { velocity: v(3, 40, 0), spin: v(0, 0, -0.15) });
     }
     if (f.stage !== this.stage) {
-      this.detach(model.stages[this.stage], { velocity: v(0, -6, 0), spin: v(0, 0, 0.02) });
+      this.detach(model.stages[this.stage], { velocity: v(0, -16, 0), spin: v(0, 0, 0.02) });
       this.stage = f.stage;
       this.view.distance = this.framing('core')[1];
     }
@@ -163,7 +163,7 @@ export class RocketScene extends FlightScene {
       const on = i === f.stage && f.prop[i] > 0 && f.coast === 0;
       for (const p of list) p.set(running && on ? f.throttle : i === 0 ? early : 0, i === 0 ? thin : 0.75, this.clock);
     });
-    for (const p of model.strapPlumes) p.set(running && f.straps && f.strapProp > 0 ? 1 : 0, thin * 0.8, this.clock);
+    for (const p of model.strapPlumes) p.set(running ? f.strapThrottle : 0, thin * 0.8, this.clock);
     this.bloom.strength = running ? 0.38 : 0.3;
     this.fire?.update(dt);
     const rate = Math.min(l.warp, 3);
