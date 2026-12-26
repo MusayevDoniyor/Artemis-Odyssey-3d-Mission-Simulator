@@ -1,5 +1,5 @@
 import { startWithSpace } from '../game/start';
-import { soundSynth } from '../game/audio';
+import { soundSynth, type MusicTrackId } from '../game/audio';
 import { MoonMission, type Assist, type MoonInput, type Site } from '../sim/lunar/mission';
 import type { MoonSnapshot } from '../sim/lunar/mission';
 import { CHUTE_MACH, Expedition, type ExSite, type ExSnapshot } from '../sim/world/expedition';
@@ -31,6 +31,7 @@ const CHECKPOINTS: Record<Mode, Record<string, string>> = {
   free: {},
 };
 const SITES = { moon: '/assets/moon/mouton.json', mars: '/assets/mars/jezero.json' };
+const MUSIC: Partial<Record<Mission['step'], MusicTrackId>> = { surface: 'surface', aboard: 'surface', braking: 'descent', entry: 'descent', chute: 'descent', approach: 'descent' };
 const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const DRILL_WARP = 8;
 const TRAVEL_WARP = 4;
@@ -45,7 +46,6 @@ export class MoonEngine {
   screen: Screen = 'title';
   paused = false;
   error: string | null = null;
-  muted = false;
   saved: Saved;
   /** Text shown over black while hours pass or ground is being built. */
   curtain: string | null = null;
@@ -72,6 +72,8 @@ export class MoonEngine {
   private lastLog = 0;
   private aftermath: number | null = null;
   private hum = -1;
+  /** What the wheels and the drill were last told: speed, or -1 while digging. */
+  private work = 0;
   private stride = 0;
   private gone = false;
 
@@ -119,7 +121,7 @@ export class MoonEngine {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
-    soundSynth.setThrustVolume(0);
+    soundSynth.hush();
     this.scene.dispose();
   }
   get ready(): boolean {
@@ -211,8 +213,8 @@ export class MoonEngine {
   }
   private silence() {
     this.hum = -1;
-    soundSynth.resetAtmosphere();
-    soundSynth.setThrustVolume(0);
+    this.work = 0;
+    soundSynth.hush();
   }
   private done(m: Mission): number {
     return m.surface?.goals.filter((g) => g.done).length ?? 0;
@@ -355,7 +357,7 @@ export class MoonEngine {
     const m = this.mission;
     if (m?.step !== 'surface' || this.paused) return;
     m.surface!.toggleLights();
-    soundSynth.playClick();
+    soundSynth.playSwitch();
     this.notify();
   }
   stance() {
@@ -380,10 +382,6 @@ export class MoonEngine {
     if (this.paused) this.scene.mouse.release();
     this.keys.clear();
     this.silence();
-    this.notify();
-  }
-  toggleMute() {
-    this.muted = soundSynth.toggleMute();
     this.notify();
   }
   hold(key: Pad, on: boolean) {
@@ -482,6 +480,8 @@ export class MoonEngine {
       if (this.hidden <= 0) this.curtain = null;
     }
     const m = this.mission;
+    if (this.screen === 'title') soundSynth.playMusic('menu');
+    else if (m && m.step !== 'done') soundSynth.playMusic(MUSIC[m.step] ?? 'space');
     if (!m) return;
     if (this.screen === 'flight' && !this.paused) {
       if (!this.curtain) {
@@ -595,19 +595,27 @@ export class MoonEngine {
   /** Sound reaches the crew only through the structure, so engines hum and boots thump. */
   private sound(m: Mission) {
     const s = m.step === 'surface' ? m.surface : null;
-    const motor = s?.drill?.running || (s && s.sampling > 0 && s.riding) ? 0.12 : s?.riding ? Math.min(0.08, Math.abs(s.rover.v) * 0.02) : 0;
-    const level = this.curtain ? 0 : Math.max(m.craft.throttle * 0.34, motor);
+    const level = this.curtain ? 0 : m.craft.throttle * 0.34;
+    const digs = !!s?.drill?.running || (!!s?.riding && s.sampling > 0);
+    const speed = s?.riding ? Math.abs(s.rover.v) : 0;
+    // Web Audio queues every change, so only real changes are sent.
+    const work = digs ? -1 : Math.round(speed * 5) / 5;
+    if (work !== this.work) {
+      this.work = work;
+      soundSynth.setHum('drill', digs ? 0.3 : 0);
+      soundSynth.setHum('motor', work > 0 ? Math.min(0.5, 0.15 + speed * 0.08) : 0, 0.7 + Math.min(1, speed * 0.12));
+    }
     if (Math.abs(level - this.hum) >= 0.02 || (level > 0) !== (this.hum > 0)) {
       this.hum = level;
       soundSynth.resetAtmosphere();
       soundSynth.setThrustVolume(level);
     }
     const shock = s?.shock ?? 0;
-    if (shock > this.shock + 0.05) soundSynth.playTone(70, 0.22, 'triangle', 0.12 + 0.25 * shock);
+    if (shock > this.shock + 0.05) soundSynth.playBump(shock);
     this.shock = shock;
     if (s && !s.riding && s.walker.walked - this.stride > 1.5) {
       this.stride = s.walker.walked;
-      soundSynth.playClick();
+      soundSynth.playStep();
     }
   }
 }

@@ -5,6 +5,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, materials } from '../flight/craft';
 import { behind, MouseLook } from '../game/look';
+import { Quality } from '../game/quality';
+import { settings } from '../game/settings';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { getSharedGLTFLoader } from '../flight/loader';
 import { clamp } from '../sim/artemis2/constants';
@@ -87,7 +89,6 @@ export class MoonScene {
   private heading = -0.6;
   private pitch = 0.12;
   private zoom = 1;
-  private slow = 0;
   private bob = 0;
   private disposed = false;
   private size = { w: 0, h: 0 };
@@ -103,27 +104,26 @@ export class MoonScene {
   onLook: ((dx: number, dy: number) => void) | null = null;
   private me!: Suit;
   readonly mouse: MouseLook;
+  private quality: Quality;
   private bloom: UnrealBloomPass;
   private room: Promise<THREE.Texture>;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    const samples = window.devicePixelRatio > 1.2 ? 2 : 4;
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }));
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
     this.composer.addPass(new RenderPass(this.scene, this.cam));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.8);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.quality = new Quality(this.renderer, { composer: this.composer, bloom: this.bloom, sun: this.sun }, () => this.resize(this.size.w, this.size.h));
     // Sized before the heavy work starts: later the page would have to wait for the graphics card.
     this.resize(canvas.clientWidth, canvas.clientHeight);
     this.room = roomLight(this.renderer);
     this.scene.environmentIntensity = 0.12;
-    this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.05;
@@ -243,6 +243,7 @@ export class MoonScene {
     window.removeEventListener('pagehide', this.release);
     window.removeEventListener('pageshow', this.onShow);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
+    this.quality.dispose();
     this.composer.dispose();
     this.release();
   }
@@ -378,7 +379,7 @@ export class MoonScene {
     }
     terrain.update(this.cam);
     this.composer.render();
-    this.adapt(dt);
+    this.quality.watch(dt);
   }
 
   private begin(m: Stage) {
@@ -757,7 +758,7 @@ export class MoonScene {
     }
     this.cam.up.copy(high || shot === 'walk' || shot === 'land' || shot === 'ride' ? UP : up);
     this.cam.position.copy(this.eye);
-    const knock = shot === 'ride' ? m.surface!.shock : 0;
+    const knock = shot === 'ride' && settings().shake ? m.surface!.shock : 0;
     if (knock > 0) this.cam.position.add(new THREE.Vector3(Math.sin(this.clock * 61), Math.sin(this.clock * 83), Math.sin(this.clock * 71)).multiplyScalar(knock * knock * 0.16));
     this.cam.lookAt(this.aimAt);
     this.cam.near = near;
@@ -766,24 +767,5 @@ export class MoonScene {
     if (this.offset) this.cam.setViewOffset(w, h, -this.offset * w, 0, w, h);
     else this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
-  }
-
-  /** Lowers the render resolution on machines that cannot hold about 40 frames per second. */
-  private adapt(dt: number) {
-    // Below 25 frames per second it reacts several times faster.
-    this.slow = clamp(this.slow + (dt > 0.04 ? 5 * dt : dt > 0.026 ? dt : -dt), 0, 3);
-    const ratio = this.renderer.getPixelRatio();
-    if (this.slow < 3 || ratio <= 0.7) return;
-    this.slow = 0;
-    const targets = [this.composer.renderTarget1, this.composer.renderTarget2];
-    if (targets[0].samples > 2) {
-      for (const t of targets) {
-        t.samples = 2;
-        t.dispose();
-      }
-      return;
-    }
-    this.renderer.setPixelRatio(ratio * 0.85);
-    this.resize(this.size.w, this.size.h);
   }
 }

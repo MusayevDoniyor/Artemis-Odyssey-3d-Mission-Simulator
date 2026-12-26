@@ -9,6 +9,7 @@ const SPEEDS = [1, 2, 4, 10];
 
 export class LaunchEngine extends Cabin<Launch, RocketScene> {
   private beep = 0;
+  protected readonly music = 'launch';
 
   constructor(canvas: HTMLCanvasElement, readonly spec: RocketSpec, notify: () => void) {
     super(new Launch(spec), new RocketScene(canvas, spec), notify);

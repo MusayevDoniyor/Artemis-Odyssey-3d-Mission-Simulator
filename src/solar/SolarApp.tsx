@@ -1,6 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import '../flight/flight.css';
 import './solar.css';
+import { soundSynth } from '../game/audio';
+import { SettingsButton } from '../game/SettingsWindow';
 import { AU_KM, BODIES, between, bodyOf, FIRST_DAY, LAST_DAY, LIGHT_MINUTES_PER_AU, MOONS, placeOf, type BodyId } from '../sim/solar/system';
 import { SolarScene } from './scene';
 
@@ -42,6 +44,7 @@ export default function SolarApp({ open }: { open: string | null }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
+    soundSynth.playMusic('space');
     document.title = 'Artemis Odyssey: solar system';
     const s = new SolarScene(canvas.current!);
     s.onPick = setId;
@@ -105,6 +108,7 @@ export default function SolarApp({ open }: { open: string | null }) {
       {scene && MOONS.map((m) => <span key={m.name} ref={tag(m.name)} className="so-tag"><i />{m.name}</span>)}
       <nav className="so-list" aria-label="Worlds">
         <a href="/">← All missions</a>
+        <SettingsButton />
         <button aria-pressed={id === null} onClick={() => setId(null)}>Whole system</button>
         {BODIES.map((b) => <button key={b} aria-pressed={b === id} onClick={() => setId(b)}>{bodyOf(b).name}</button>)}
       </nav>

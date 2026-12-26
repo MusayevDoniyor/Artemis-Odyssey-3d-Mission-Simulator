@@ -1,26 +1,6 @@
-/** Mouse look is the same in every mission: mouse right turns the view right. Players who want the opposite can say so. */
-const KEY = 'artemisWorlds.invertMouse';
-let sign = 1;
-try {
-  if (localStorage.getItem(KEY) === '1') sign = -1;
-} catch {
-  // Storage may be blocked; the normal direction is used.
-}
-export const look = {
-  get inverted(): boolean {
-    return sign < 0;
-  },
-  toggle(): void {
-    sign = -sign;
-    try {
-      localStorage.setItem(KEY, sign < 0 ? '1' : '0');
-    } catch {
-      // The choice still holds until the page closes.
-    }
-  },
-};
+import { settings } from './settings';
 
-/** Radians of turn and tilt for each pixel, the same in every scene. */
+/** Radians of turn and tilt for each pixel, the same in every scene: mouse right turns the view right. */
 const TURN = 0.005;
 const TILT = 0.004;
 
@@ -79,6 +59,8 @@ export class MouseLook {
     if (!e.buttons) this.dragging = false;
     if (!this.dragging && !this.locked) return;
     this.moved = performance.now();
-    this.onMove(e.movementX * sign * TURN, e.movementY * sign * TILT);
+    const { mouse, invert } = settings();
+    const speed = invert ? -mouse : mouse;
+    this.onMove(e.movementX * speed * TURN, e.movementY * speed * TILT);
   };
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { behind, MouseLook } from '../game/look';
+import { Quality } from '../game/quality';
 import type { Exhibit, Part } from './exhibits';
 
 export interface Label {
@@ -32,6 +33,7 @@ export class HangarScene {
   /** 0 is whole, 1 is fully apart. */
   open = 0;
   readonly mouse: MouseLook;
+  private quality: Quality;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(34, 1, 0.1, 4000);
@@ -64,7 +66,7 @@ export class HangarScene {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.quality = new Quality(this.renderer, { sun: this.sun }, () => this.resize(this.size.w, this.size.h));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -73,7 +75,6 @@ export class HangarScene {
     this.scene.environmentIntensity = 0.62;
     pmrem.dispose();
     this.scene.background = new THREE.Color(0x0b0c0e);
-    this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.ShaderMaterial({
@@ -233,6 +234,7 @@ export class HangarScene {
   }
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.quality.dispose();
     this.mouse.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('click', this.onClick);
@@ -307,5 +309,6 @@ export class HangarScene {
     this.cam.setViewOffset(w, h, (this.room.right - this.room.left) / 2, (this.room.bottom - this.room.top) / 2, w, h);
     this.cam.updateProjectionMatrix();
     this.renderer.render(this.scene, this.cam);
+    this.quality.watch(dt);
   };
 }

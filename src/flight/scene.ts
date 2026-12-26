@@ -12,6 +12,8 @@ import {
   createEarthNightMaterial, createEarthSurfaceScatteringMaterial, createPlanetAtmosphereMaterial,
 } from '../three/planetMaps';
 import { behind, MouseLook } from '../game/look';
+import { Quality } from '../game/quality';
+import { settings } from '../game/settings';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { SUN_ANGLE } from './sun';
 import { buildCraft, DECK_HEIGHT, type Craft } from './craft';
@@ -114,20 +116,17 @@ export class FlightScene {
   protected shot = '';
   protected clock = 0;
   protected disposed = false;
-  private slow = 0;
   private size = { w: 0, h: 0 };
   readonly mouse: MouseLook;
+  protected quality: Quality;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // Dense screens need less edge smoothing, and the buffers are the largest use of graphics memory.
-    const samples = window.devicePixelRatio > 1.2 ? 2 : 4;
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples }));
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
     this.composer.addPass(new RenderPass(this.space, this.spaceCam));
     const near = new RenderPass(this.local, this.cam);
     near.clear = false;
@@ -137,11 +136,11 @@ export class FlightScene {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
+    this.quality = new Quality(this.renderer, { composer: this.composer, bloom: this.bloom, sun: this.sun }, () => this.resize(this.size.w, this.size.h));
     // Sized before the heavy work starts: later the page would have to wait for the graphics card.
     this.resize(canvas.clientWidth, canvas.clientHeight);
     this.room = roomLight(this.renderer);
     this.local.fog = this.haze;
-    this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.05;
@@ -210,6 +209,7 @@ export class FlightScene {
     window.removeEventListener('pagehide', this.release);
     window.removeEventListener('pageshow', this.onShow);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
+    this.quality.dispose();
     this.composer.dispose();
     this.release();
   }
@@ -569,25 +569,7 @@ export class FlightScene {
       return false;
     });
     this.composer.render(dt);
-    this.adapt(dt);
-  }
-
-  /** Lowers the render resolution on machines that cannot hold about 40 frames per second. */
-  protected adapt(dt: number) {
-    this.slow = clamp(this.slow + (dt > 0.026 ? dt : -dt), 0, 3);
-    const ratio = this.renderer.getPixelRatio();
-    if (this.slow < 3 || ratio <= 0.7) return;
-    this.slow = 0;
-    const targets = [this.composer.renderTarget1, this.composer.renderTarget2];
-    if (targets[0].samples > 2) {
-      for (const t of targets) {
-        t.samples = 2;
-        t.dispose();
-      }
-      return;
-    }
-    this.renderer.setPixelRatio(Math.max(0.7, ratio * 0.82));
-    this.resize(this.size.w, this.size.h);
+    this.quality.watch(dt);
   }
 
   /** Height on the vehicle to look at, distance, yaw and pitch of each shot. Yaw is the side the camera stands on. */
@@ -636,10 +618,11 @@ export class FlightScene {
     const floor = -this.focus - DECK_HEIGHT - 9 - alt;
     if (this.cam.position.y < floor) this.cam.position.y = floor;
     const look = vec(0, 0);
-    if (flownShake(m)) {
+    const { shake } = settings();
+    if (shake && flownShake(m)) {
       const s = 0.16 * clamp(1 - alt / 30_000, 0.15, 1);
       look.set(Math.sin(this.clock * 61) * s, Math.sin(this.clock * 47) * s, 0);
-    } else if (e && e.g > 2 && !e.drogue) look.set(Math.sin(this.clock * 53), Math.sin(this.clock * 67), 0).multiplyScalar(0.012 * e.g);
+    } else if (shake && e && e.g > 2 && !e.drogue) look.set(Math.sin(this.clock * 53), Math.sin(this.clock * 67), 0).multiplyScalar(0.012 * e.g);
     const { width, height } = this.canvas;
     for (const c of [this.cam, this.spaceCam]) c.setViewOffset(width, height, -this.offset * width, this.lift * height, width, height);
     const bolt = this.first ? this.mount(shot) : null;

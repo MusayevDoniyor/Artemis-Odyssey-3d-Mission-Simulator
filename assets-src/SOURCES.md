@@ -48,3 +48,10 @@ All production assets are optimized (`gltf-transform`, WebP compression, audio n
 | 2026-12-24 | Jezero 1 m elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/HiRISE/JEZ_hirise_soc_006_DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif | TIF, read in parts | Public Domain (NASA / USGS) |
 | 2026-12-24 | Jezero 20 m elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/mars2020_trn/CTX/JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif | TIF, read in parts | Public Domain (NASA / USGS) |
 | 2026-12-24 | Mars 200 m elevation | https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Mars/HRSC_MOLA_Blend/Mars_HRSC_MOLA_BlendDEM_Global_200mp_v2.tif | TIF, read in parts | Public Domain (NASA / USGS) |
+| 2026-12-26 | Music: Aurora, Scott Buckley | https://www.scottbuckley.com.au/library/wp-content/uploads/2021/10/Aurora.mp3 | MP3 | CC-BY 4.0 (Scott Buckley) |
+| 2026-12-26 | Music: Starfire, Scott Buckley | https://www.scottbuckley.com.au/library/wp-content/uploads/2026/01/Starfire.mp3 | MP3 | CC-BY 4.0 (Scott Buckley) |
+| 2026-12-26 | Music: The Spaces Between, Scott Buckley | https://www.scottbuckley.com.au/library/wp-content/uploads/2019/07/sb_monomyth_6_thespacesbetween.mp3 | MP3 | CC-BY 4.0 (Scott Buckley) |
+| 2026-12-26 | Music: Descent, Scott Buckley | http://www.scottbuckley.com.au/library/wp-content/uploads/2018/04/descent.mp3 | MP3 | CC-BY 4.0 (Scott Buckley) |
+| 2026-12-26 | Music: The Distant Sun, Scott Buckley | https://www.scottbuckley.com.au/library/wp-content/uploads/2019/07/sb_monomyth_1_thedistantsun.mp3 | MP3 | CC-BY 4.0 (Scott Buckley) |
+| 2026-12-26 | Sci-Fi Sounds, Kenney | https://opengameart.org/sites/default/files/sci-fi_sounds.zip | ZIP | CC0 1.0 (Kenney) |
+| 2026-12-26 | Interface Sounds, Kenney | https://opengameart.org/content/interface-sounds | ZIP | CC0 1.0 (Kenney) |

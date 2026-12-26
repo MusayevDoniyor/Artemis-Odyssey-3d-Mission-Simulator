@@ -1,5 +1,5 @@
 import { startWithSpace } from '../game/start';
-import { soundSynth } from '../game/audio';
+import { soundSynth, type MusicTrackId } from '../game/audio';
 import type { MouseLook } from '../game/look';
 
 export interface CabinMission {
@@ -25,10 +25,10 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
   paused = false;
   ready = false;
   error: string | null = null;
-  muted = false;
   /** Text shown while hours or days pass. */
   curtain: string | null = null;
   logAge = 0;
+  protected readonly music: MusicTrackId = 'space';
   protected keys = new Set<string>();
   private raf = 0;
   private last = 0;
@@ -76,7 +76,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
-    soundSynth.setThrustVolume(0);
+    soundSynth.hush();
     this.scene.dispose();
   }
   protected begin(mission: M) {
@@ -106,10 +106,6 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
     this.quiet();
     this.notify();
   }
-  toggleMute() {
-    this.muted = soundSynth.toggleMute();
-    this.notify();
-  }
   hold(code: string, on: boolean) {
     if (on) this.keys.add(code);
     else this.keys.delete(code);
@@ -131,8 +127,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
   }
   private quiet() {
     this.hum = -1;
-    soundSynth.resetAtmosphere();
-    soundSynth.setThrustVolume(0);
+    soundSynth.hush();
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -173,6 +168,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
         this.notify();
       }
     }
+    soundSynth.playMusic(this.screen === 'title' ? 'menu' : this.music);
     this.scene.offset = this.screen === 'title' ? 0.2 : this.screen === 'debrief' && window.innerWidth > 900 ? -0.18 : 0;
     if (this.ready) this.draw(this.paused ? 0 : dt);
     this.uiAge += dt;

@@ -31,7 +31,6 @@ export class Engine {
   countdown: number | null = null;
   planned: { plan: BurnPlan; prediction: Prediction } | null = null;
   saved: Saved = loadSaved();
-  muted = false;
   /** Width covered by the planner, so the map can centre in what is left. */
   covered = 0;
   readonly scene: FlightScene;
@@ -81,7 +80,7 @@ export class Engine {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
-    soundSynth.setThrustVolume(0);
+    soundSynth.hush();
     this.scene.dispose();
   }
 
@@ -133,8 +132,7 @@ export class Engine {
     this.moonCard = false;
     this.map.reset();
     this.hum = -1;
-    soundSynth.resetAtmosphere();
-    soundSynth.setThrustVolume(0);
+    soundSynth.hush();
   }
 
   /** Jumps to the next event. The map shows the whole path on the way. */
@@ -242,11 +240,7 @@ export class Engine {
     if (this.paused) this.scene.mouse.release();
     this.keys.clear();
     this.hum = -1;
-    soundSynth.setThrustVolume(0);
-    this.notify();
-  }
-  toggleMute() {
-    this.muted = soundSynth.toggleMute();
+    soundSynth.hush();
     this.notify();
   }
   get warps(): number[] {
@@ -405,6 +399,9 @@ export class Engine {
         }
       }
     }
+    const { phase } = m;
+    if (this.screen === 'title') soundSynth.playMusic('menu');
+    else if (phase !== 'done') soundSynth.playMusic(phase === 'orbit' ? 'space' : phase === 'entry' ? 'descent' : 'launch');
     const lit = this.countdown === null ? 0 : Math.min(1, Math.max(0, (4 - this.countdown) / 1.5));
     this.scene.offset = this.screen === 'title' ? 0.2 : 0;
     this.scene.lift = this.screen === 'flight' && (m.phase === 'pad' || m.phase === 'ascent') ? 0.05 : 0;
@@ -459,7 +456,7 @@ export class Engine {
   private finish() {
     const r = this.mission.result!;
     const assist = this.mission.assist;
-    soundSynth.setThrustVolume(0);
+    soundSynth.hush();
     if (r.success) {
       soundSynth.playSuccess();
       this.saved = { best: { ...this.saved.best, [assist]: Math.max(this.saved.best[assist] ?? 0, r.score) }, checkpoint: null };
@@ -474,6 +471,7 @@ export class Engine {
   private setHum(level: number) {
     if (Math.abs(level - this.hum) < 0.02 && (level > 0) === (this.hum > 0)) return;
     this.hum = level;
+    soundSynth.stopLaunch();
     soundSynth.resetAtmosphere();
     soundSynth.setThrustVolume(level);
   }

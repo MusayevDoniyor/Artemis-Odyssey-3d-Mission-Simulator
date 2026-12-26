@@ -62,6 +62,8 @@ Each mission lists its own keys under **Controls**. The most useful ones:
 | Rovers | `W` `A` `S` `D` drive · `F` headlights · `C` height · `1` to `4` drive, crab, spin, crawl or walk · `Q` walking robot in free flight |
 | Crew rover | `R` full power · `T` race |
 
+**Settings** are on every title page and in the pause window: music, effects, picture quality, frame counter, camera shake, mouse speed and direction, full screen. If the game stutters, choose Low quality.
+
 ## What is real
 
 - **Flight.** Gravity, orbits, fuel and air are calculated in SI units, apart from the drawing code, and tested on their own.
@@ -74,7 +76,7 @@ What is simplified or estimated:
 - The number of parachute rings, the colour pattern and the open width are estimates.
 - Dates, timing and work on the ground in the Artemis III, Artemis IV and Mars missions are a scenario.
 
-Sources and licences of maps, models and fonts are in [docs/CREDITS.md](docs/CREDITS.md) and [assets-src/SOURCES.md](assets-src/SOURCES.md).
+Music is by [Scott Buckley](https://www.scottbuckley.com.au) (CC BY 4.0), effects by [Kenney](https://kenney.nl) (CC0) and NASA. Sources and licences of sounds, maps, models and fonts are in [docs/CREDITS.md](docs/CREDITS.md) and [assets-src/SOURCES.md](assets-src/SOURCES.md).
 
 ## Run it
 
@@ -108,7 +110,7 @@ src/
 ├── launch/     Launching any rocket from the hangar
 ├── hangar/     Exploded views and the rocket builder
 ├── solar/      Map of the solar system
-├── game/       Sound, mouse look and loading; also logic of the earlier game
+├── game/       Sound, settings, picture quality, mouse look and loading; also logic of the earlier game
 ├── three/, components/, App.tsx    The earlier game
 └── main.tsx    Chooses the page from the address
 tools/          Scripts that build the terrain and check the models
@@ -141,7 +143,7 @@ Artemis Odyssey began as an entry for the NASA Space Apps Challenge: a four-miss
 
 Only in the earlier game: the TDRS, JWST, Voyager, VIPER and ISS exhibits, the astronaut notebook, achievements, and live NASA space weather (DONKI) and biology (OSDR) data.
 
-On the live site the earlier game runs without its music and live data, because those need `server.ts` and sound files that are not in the repository. With `npm run dev` the data works. To hear the music, put your own files at `public/assets/audio/music/title_theme.mp3` and `space_flight_theme.mp3`.
+On the live site the earlier game runs without its live data, because that needs `server.ts`. With `npm run dev` the data works. It now plays the music of the new game.
 
 Its full description is in [the old README](https://github.com/MusayevDoniyor/Artemis-Odyssey-3d-Mission-Simulator/blob/d66757d/README.md).
 

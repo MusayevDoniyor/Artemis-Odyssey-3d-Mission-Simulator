@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { InvertMouse } from './InvertMouse';
+import { SettingsButton, SoundButton } from '../game/SettingsWindow';
 
 /** What the shared screens need from an engine. */
 interface Host {
   mission: { log: Array<{ text: string; tone: 'info' | 'bad' }>; warp: number };
   paused: boolean;
-  muted: boolean;
   logAge: number;
   next(): string | null;
   run(): void;
   hold(code: string, on: boolean): void;
   togglePause(): void;
-  toggleMute(): void;
 }
 
 /** Labels of the main button while there is nothing to decide. */
@@ -48,7 +46,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
       </section>
       <section className="af-time am-sys">
         {warp > 1 && <span className="af-rate">{warp}× time</span>}
-        <button onClick={() => engine.toggleMute()} aria-pressed={engine.muted}>{engine.muted ? 'Sound off' : 'Sound on'}</button>
+        <SoundButton />
         <button onClick={() => engine.togglePause()}>Pause</button>
       </section>
       {alert ? <p className="af-log bad" role="alert">{alert}</p>
@@ -64,7 +62,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
           {keys}
           <button className="af-go" autoFocus onClick={() => engine.togglePause()}>Resume</button>
           <button className="af-quiet" onClick={restart}>Start over</button>
-          <InvertMouse />
+          <SettingsButton />
           <button className="af-quiet" onClick={leave}>Leave to title</button>
         </div>
       )}

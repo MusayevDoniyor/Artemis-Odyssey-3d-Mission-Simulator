@@ -173,6 +173,6 @@ export class RocketScene extends FlightScene {
       return false;
     });
     this.composer.render(dt);
-    this.adapt(dt);
+    this.quality.watch(dt);
   }
 }

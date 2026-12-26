@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { materials } from '../flight/craft';
 import { behind, MouseLook } from '../game/look';
+import { Quality } from '../game/quality';
 import { makeGlow } from '../moon/entry';
 import { clamp } from '../sim/artemis2/constants';
 import { heightOf, type Dive, type GiantId } from '../sim/world/giants';
@@ -93,14 +94,14 @@ export class DiveScene {
   private pitch = 0.18;
   private zoom = 1;
   private clock = 0;
-  private slow = 0;
   private gone = false;
   private size = { w: 0, h: 0 };
   readonly mouse: MouseLook;
+  private quality: Quality;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.quality = new Quality(this.renderer, {}, () => this.resize(this.size.w, this.size.h));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -187,6 +188,7 @@ export class DiveScene {
     this.renderer.setSize(w, h, false);
   }
   dispose() {
+    this.quality.dispose();
     this.mouse.dispose();
     this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
@@ -290,11 +292,6 @@ export class DiveScene {
     this.sky.position.copy(this.cam.position);
     this.stars.position.copy(this.cam.position);
     this.renderer.render(this.scene, this.cam);
-    this.slow = clamp(this.slow + (dt > 0.04 ? 5 * dt : dt > 0.026 ? dt : -dt), 0, 3);
-    if (this.slow >= 3 && this.renderer.getPixelRatio() > 0.6) {
-      this.slow = 0;
-      this.renderer.setPixelRatio(this.renderer.getPixelRatio() * 0.85);
-      this.renderer.setSize(w, h, false);
-    }
+    this.quality.watch(dt);
   }
 }

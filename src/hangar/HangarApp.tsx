@@ -1,6 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import * as THREE from 'three';
 import '../flight/flight.css';
+import { soundSynth } from '../game/audio';
+import { SettingsButton } from '../game/SettingsWindow';
 import { loadCrewModule, materials, type Mats } from '../flight/craft';
 import { getSharedGLTFLoader } from '../flight/loader';
 import { build, deltaV, ENGINES, heightOf, liftoffMass, LOADS, PAINTS, ROCKETS, TANKS, thrustToWeight, UPPER_TANKS, UPPERS, type Design, type RocketSpec } from '../sim/rocket/spec';
@@ -57,6 +59,7 @@ export default function HangarApp({ open }: { open: string | null }) {
   const spec = own ? build(design) : it?.spec;
 
   useEffect(() => {
+    soundSynth.playMusic('menu');
     document.title = 'Artemis Odyssey: hangar';
     const s = new HangarScene(canvas.current!);
     s.onGraphicsLost = () => setError('The graphics card ran out of memory. Close other tabs and reload.');
@@ -163,6 +166,7 @@ export default function HangarApp({ open }: { open: string | null }) {
       {error && <p className="af-error" role="alert">{error}</p>}
       <nav className="ha-list" aria-label="Models">
         <a href="/">← All missions</a>
+        <SettingsButton />
         <button className="ha-own" aria-pressed={own} onClick={() => go('own')}>Build your own</button>
         {groups.map((g) => (
           <div key={g}>

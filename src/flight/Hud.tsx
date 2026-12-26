@@ -1,4 +1,4 @@
-import { InvertMouse } from '../dock/InvertMouse';
+import { SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ascentGuide } from '../sim/artemis2/ascent';
 import { clamp, DEG, EARTH, SLS } from '../sim/artemis2/constants';
@@ -67,7 +67,7 @@ export function Hud({ engine }: { engine: Engine }) {
           <Controls />
           <button className="af-go" autoFocus onClick={() => engine.togglePause()}>Resume</button>
           <button className="af-quiet" onClick={() => { engine.brief(m.assist); engine.fly(); }}>Restart from the pad</button>
-          <InvertMouse />
+          <SettingsButton />
           <button className="af-quiet" onClick={() => engine.title()}>Leave to title</button>
         </div>
       )}
@@ -124,7 +124,7 @@ function TimeBar({ engine }: { engine: Engine }) {
         </div>
       )}
       <div className="af-sys">
-        <button onClick={() => engine.toggleMute()} aria-pressed={engine.muted}>{engine.muted ? 'Sound off' : 'Sound on'}</button>
+        <SoundButton />
         <button onClick={() => engine.togglePause()}>Pause</button>
       </div>
     </section>

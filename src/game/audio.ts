@@ -17,12 +17,19 @@ export interface MusicState {
 
 const MUSIC_PREFS_KEY = "artemis_music_prefs";
 export const TRACK_URLS: Record<MusicTrackId, string> = {
-  menu: "/assets/audio/music/title_theme.mp3",
-  launch: "/assets/audio/music/title_theme.mp3",
-  space: "/assets/audio/music/space_flight_theme.mp3",
-  descent: "/assets/audio/music/space_flight_theme.mp3",
-  surface: "/assets/audio/music/space_flight_theme.mp3",
+  menu: "/assets/sound/music/aurora.mp3",
+  launch: "/assets/sound/music/starfire.mp3",
+  space: "/assets/sound/music/the-spaces-between.mp3",
+  descent: "/assets/sound/music/descent.mp3",
+  surface: "/assets/sound/music/the-distant-sun.mp3",
 };
+
+/** Recorded sounds. Without them the synthesiser below stands in. */
+const FX = ["click", "done", "switch", "bump", "step", "stage", "crash", "engine", "motor", "drill"] as const;
+type Fx = (typeof FX)[number];
+export type Hum = "engine" | "motor" | "drill";
+/** Where each piece of music was when the last page closed, so that it goes on from there. */
+const PLACE_KEY = "artemis_music_place";
 
 // High-register, zero-hum Space Piano & Celesta harmonic progressions (no sub-bass drone < 196 Hz)
 export const MENU_CHORDS: number[][] = [
@@ -183,6 +190,11 @@ class SoundSynth {
   private launchSampleLoading = false;
   private launchSamplePlaying = false;
 
+  private fx: Partial<Record<Fx, AudioBuffer>> = {};
+  private hums: Partial<Record<Hum, { source: AudioBufferSourceNode; gain: GainNode }>> = {};
+  private asleep = false;
+  private clicked = 0;
+
   init(): boolean {
     if (typeof window === "undefined") return false;
     if (!this.ctx) {
@@ -231,6 +243,7 @@ class SoundSynth {
       this.thrustFilter.connect(this.thrustGain);
       this.thrustGain.connect(this.engineBusGain);
       noise.start(0);
+      this.loadFx(this.ctx);
 
       this.ctx.onstatechange = () => {
         if (this.ctx?.state === "running") {
@@ -266,6 +279,102 @@ class SoundSynth {
     }
 
     return this.ctx.state === "running";
+  }
+
+  private loadFx(ctx: AudioContext) {
+    for (const name of FX) {
+      fetch(`/assets/sound/fx/${name}.wav`)
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => { this.fx[name] = buffer; })
+        .catch(() => {});
+    }
+  }
+  /** Plays a recorded sound once. False when it is not there, so that the caller can make one. */
+  private playFx(name: Fx, volume: number, rate = 1): boolean {
+    if (this.settings.muted) return true;
+    this.init();
+    const buffer = this.fx[name];
+    if (!this.ctx || !buffer) return false;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const gain = this.ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(this.getSfxDestination());
+    source.start();
+    return true;
+  }
+  /** Keeps a machine running at a loudness from 0 to 1. A higher rate sounds faster. */
+  setHum(name: Hum, level: number, rate = 1) {
+    if (!this.ctx) return;
+    let hum = this.hums[name];
+    if (!hum) {
+      const buffer = this.fx[name];
+      if (!buffer || level <= 0) return;
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain);
+      gain.connect(this.getEngineDestination());
+      source.start();
+      hum = this.hums[name] = { source, gain };
+    }
+    hum.gain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.12);
+    hum.source.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.12);
+  }
+  /** Stops everything that goes on by itself except the music. */
+  hush() {
+    this.resetAtmosphere();
+    this.setThrustVolume(0);
+    this.stopLaunch();
+    this.setHum("motor", 0);
+    this.setHum("drill", 0);
+  }
+  /** The roar of the first minutes has its own voices. */
+  stopLaunch() {
+    if (this.ctx) this.launchMasterGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+  }
+  /** Loudness of music and of everything else, from 0 to 1. */
+  configure(muted: boolean, music: number, sound: number) {
+    this.settings = { ...this.settings, muted, masterVolume: 1, sfxVolume: sound, engineVolume: sound };
+    this.musicState.musicEnabled = music > 0;
+    this.musicState.musicVolume = music;
+    this.updateBusGains();
+    this.syncMusicPlayback();
+  }
+  /** Silence while the page is out of sight. */
+  sleep(asleep: boolean) {
+    this.asleep = asleep;
+    if (asleep) {
+      void this.ctx?.suspend();
+      for (const el of Object.values(this.trackElements)) el.pause();
+    } else {
+      void this.ctx?.resume();
+      this.syncMusicPlayback();
+    }
+  }
+  /** Remembers where the music is, for the next page. */
+  keepPlace() {
+    const track = this.desiredTrack;
+    const el = track && this.trackElements[track];
+    if (!el) return;
+    try {
+      sessionStorage.setItem(PLACE_KEY, JSON.stringify({ track, at: el.currentTime }));
+    } catch {
+      // Without storage the next page starts the music again.
+    }
+  }
+  private lastPlace(track: MusicTrackId): number {
+    try {
+      const last = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? "null");
+      return last?.track === track && Number.isFinite(last.at) ? last.at : 0;
+    } catch {
+      return 0;
+    }
   }
 
   private emitMusicState() {
@@ -331,6 +440,10 @@ class SoundSynth {
       nextTrack = "menu";
     }
 
+    this.playMusic(nextTrack);
+  }
+  /** Fades to the music of a place. Asking again for the same music changes nothing. */
+  playMusic(nextTrack: MusicTrackId) {
     if (
       this.desiredTrack === nextTrack &&
       this.musicState.activeTrack === nextTrack
@@ -359,6 +472,7 @@ class SoundSynth {
     this.musicState.musicVolume = Math.max(0, Math.min(1, volume));
     saveMusicPrefs(this.musicState.musicEnabled, this.musicState.musicVolume);
     this.syncFallbackPadGain();
+    this.startFadeLoop();
     this.emitMusicState();
   }
 
@@ -598,8 +712,10 @@ class SoundSynth {
 
     const el = new Audio(TRACK_URLS[track]);
     el.loop = true;
-    el.preload = "auto";
+    // Nothing is downloaded until the browser lets it play.
+    el.preload = "none";
     el.volume = 0;
+    el.currentTime = this.lastPlace(track);
     el.addEventListener("error", () => {
       this.trackAvailable[track] = false;
       this.musicState.usingFallbackPad = false;
@@ -614,7 +730,7 @@ class SoundSynth {
     if (typeof window === "undefined" || this.fadeTimerId !== null) return;
     this.fadeTimerId = window.setInterval(() => {
       const dt = 0.05;
-      const tracks: MusicTrackId[] = ["menu", "space"];
+      const tracks = Object.keys(TRACK_URLS) as MusicTrackId[];
       let anyChanging = false;
 
       for (const track of tracks) {
@@ -655,7 +771,7 @@ class SoundSynth {
   private syncMusicPlayback() {
     if (typeof window === "undefined") return;
     const track = this.desiredTrack;
-    if (track && this.musicState.musicEnabled && !this.settings.muted) {
+    if (track && !this.asleep && this.musicState.musicEnabled && !this.settings.muted) {
       this.checkTrackAvailability(track);
       if (this.trackAvailable[track] === true) {
         this.musicState.usingFallbackPad = false;
@@ -722,6 +838,7 @@ class SoundSynth {
 
   setMuted(next: boolean) {
     this.settings.muted = next;
+    this.updateBusGains();
     if (this.settings.muted) {
       this.setThrustVolume(0);
     } else if (this.musicState.musicEnabled) {
@@ -767,14 +884,10 @@ class SoundSynth {
 
   setThrustVolume(level: number) {
     if (!this.ctx || !this.thrustGain) return;
-    const scale =
-      this.settings.masterVolume *
-      this.settings.engineVolume *
-      this.altitudeScale;
-    const v = this.settings.muted
-      ? 0
-      : Math.max(0, Math.min(0.42, level * 0.36 * scale));
+    // How loud the player wants it is up to the buses.
+    const v = Math.max(0, Math.min(0.42, level * 0.36 * this.altitudeScale));
     this.thrustGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06);
+    this.setHum("engine", v * 0.9, 0.8 + 0.4 * level);
   }
 
   private ensureLaunchAudioNodes(): boolean {
@@ -972,8 +1085,6 @@ class SoundSynth {
       return telemetry;
     }
 
-    const sfxVol = this.settings.masterVolume * this.settings.sfxVolume;
-
     if (this.launchCockpitFilter) {
       this.launchCockpitFilter.frequency.setTargetAtTime(
         telemetry.cabinFilterCutoffHz,
@@ -992,7 +1103,7 @@ class SoundSynth {
     if (this.launchMasterGain) {
       const targetMaster = Math.min(
         0.85,
-        telemetry.totalEngineGain * sfxVol * 0.75,
+        telemetry.totalEngineGain * 0.6,
       );
       this.launchMasterGain.gain.setTargetAtTime(targetMaster, now, 0.06);
     }
@@ -1049,8 +1160,7 @@ class SoundSynth {
     if (this.launchSampleGain) {
       const sampleTarget = Math.min(
         0.65,
-        (telemetry.srbRoarGain * 0.48 + telemetry.exhaustCrackleGain * 0.28) *
-          sfxVol,
+        telemetry.srbRoarGain * 0.38 + telemetry.exhaustCrackleGain * 0.22,
       );
       this.launchSampleGain.gain.setTargetAtTime(sampleTarget, now, 0.08);
     }
@@ -1068,10 +1178,7 @@ class SoundSynth {
     this.init();
     if (!this.ctx) return;
 
-    const effVol = Math.max(
-      0.002,
-      volume * this.settings.masterVolume * this.settings.sfxVolume,
-    );
+    const effVol = Math.max(0.002, volume);
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
@@ -1088,18 +1195,18 @@ class SoundSynth {
   }
 
   playClick() {
-    this.playTone(640, 0.07, "triangle", 0.1);
+    // A button that also gives an order would be heard twice.
+    if (performance.now() - this.clicked < 90) return;
+    this.clicked = performance.now();
+    if (!this.playFx("click", 0.35)) this.playTone(640, 0.07, "triangle", 0.1);
   }
 
   playStageSep() {
-    if (this.settings.muted) return;
+    if (this.playFx("stage", 0.8)) return;
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const effVol = Math.max(
-      0.01,
-      0.35 * this.settings.masterVolume * this.settings.sfxVolume,
-    );
+    const effVol = 0.35;
 
     // 1. Heavy mechanical low-end punch / pyrotechnic thud (120 Hz -> 36 Hz)
     const osc = this.ctx.createOscillator();
@@ -1142,10 +1249,7 @@ class SoundSynth {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const effVol = Math.max(
-      0.005,
-      0.16 * this.settings.masterVolume * this.settings.sfxVolume,
-    );
+    const effVol = 0.16;
 
     // Cold gas / hypergolic thrust burst: crisp 2200 Hz bandpass noise pulse
     if (this.noiseBuffer) {
@@ -1160,7 +1264,7 @@ class SoundSynth {
       g.gain.exponentialRampToValueAtTime(0.0005, now + 0.085);
       noise.connect(bp);
       bp.connect(g);
-      g.connect(this.ctx.destination);
+      g.connect(this.getSfxDestination());
       noise.start(now);
       noise.stop(now + 0.09);
     } else {
@@ -1169,13 +1273,26 @@ class SoundSynth {
   }
 
   playSuccess() {
+    if (this.playFx("done", 0.4)) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
       setTimeout(() => this.playTone(freq, 0.24, "triangle", 0.18), idx * 85);
     });
   }
 
   playCrash() {
-    this.playTone(72, 0.7, "sawtooth", 0.3);
+    if (!this.playFx("crash", 0.9)) this.playTone(72, 0.7, "sawtooth", 0.3);
+  }
+
+  /** A boot on the ground. No two steps sound the same. */
+  playStep() {
+    this.playFx("step", 0.4, 0.85 + Math.random() * 0.3);
+  }
+  /** Metal meets rock or metal, from 0 to 1. */
+  playBump(force: number) {
+    if (!this.playFx("bump", 0.25 + 0.6 * force)) this.playTone(70, 0.22, "triangle", 0.12 + 0.25 * force);
+  }
+  playSwitch() {
+    if (!this.playFx("switch", 0.4)) this.playClick();
   }
 
   playDrillTick() {
@@ -1210,7 +1327,7 @@ class SoundSynth {
     if (this.settings.muted) return;
     this.init();
     if (!this.ctx) return;
-    const effVol = 0.24 * this.settings.masterVolume * this.settings.sfxVolume;
+    const effVol = 0.24;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = "sawtooth";
@@ -1223,7 +1340,7 @@ class SoundSynth {
     gain.gain.linearRampToValueAtTime(effVol, this.ctx.currentTime + 0.25);
     gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.9);
     osc.connect(gain);
-    gain.connect(this.getMusicDestination());
+    gain.connect(this.getSfxDestination());
     osc.start();
     osc.stop(this.ctx.currentTime + 0.9);
   }

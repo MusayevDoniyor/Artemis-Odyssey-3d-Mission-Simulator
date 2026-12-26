@@ -113,44 +113,15 @@ _Note on Font Consolidation: In accordance with M4 design constraints (maximum 3
 
 ## 6. Music & Soundtrack Layers
 
-### Pixabay Content License Terms (Verbatim vs Summary)
+The music is by Scott Buckley, released under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), www.scottbuckley.com.au. Changes: loudness evened out to -18 LUFS and compressed to 112 kbps. The credit also stands in the settings window of the game. Videos that contain this music need the credit in their description.
 
-- **Verbatim Permissions**:
-  - _"All content on Pixabay can be used for free for commercial and noncommercial use across print and digital, except in the cases mentioned in 'What is not allowed'."_
-  - _"Attribution is not required. Giving credit to the contributor or Pixabay is not necessary but is always appreciated by our community."_
-  - _"You can make modifications to content from Pixabay."_
-- **Verbatim Restrictions**:
-  - _"This section only applies to image, video and audio users and not to the appropriate authors, contributors or copyright owners of the Content."_
-  - _"Don't sell or distribute Content (either in digital or physical form) on a standalone basis."_
-  - _"Don't alter Content in a way that creates a deceptive or misleading impression."_
-  - _"Don't use Content featuring identifiable people in an offensive, pornographic, obscene, immoral, or illegal way."_
-  - _"Don't use Content as part of a trademark, design mark, trade name, business name, or service mark."_
-- **Operational Legal Analysis (Summary)**:
-  - **In-Game Use & Web Hosting**: Permitted under the grant allowing free commercial and non-commercial use across digital formats when integrated into a creative composite work.
-  - **Standalone Redistribution Prohibition**: Raw MP3 audio files cannot be sold or distributed on a standalone basis. Consequently, music tracks are strictly gitignored and not hosted in this git repository.
-  - **Content ID Claims**: The Pixabay track page shows _"Content ID Registered"_. Pixabay does not host an automated external claim-clearing URL; instead, if an automated fingerprinting claim is registered on video platforms (e.g., YouTube), the uploader can file a dispute in platform tools (such as YouTube Studio) selecting _"I have permission or a license to use the content"_ and submitting the official Pixabay License Certificate text file provided upon track download.
+- 'Aurora' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au. Plays: title pages. Source: https://www.scottbuckley.com.au/library/aurora/
+- 'Starfire' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au. Plays: launch. Source: https://www.scottbuckley.com.au/library/starfire/
+- 'The Spaces Between' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au. Plays: space. Source: https://www.scottbuckley.com.au/library/the-spaces-between/
+- 'Descent' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au. Plays: landing and entry. Source: https://www.scottbuckley.com.au/library/descent/
+- 'The Distant Sun' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au. Plays: on the ground. Source: https://www.scottbuckley.com.au/library/the-distant-sun/
 
-### Track Manifest & Attribution
-
-- **Title & Main Menu Theme (`main_page.mp3` / `title_theme.mp3`)**:
-  - File / Path: Gitignored (`public/assets/audio/music/title_theme.mp3` / `assets-src/music/main_page.mp3`)
-  - Track Title: _"Space Ambient Cinematic"_
-  - Artist / Composer: Tunetank (`tunetank`) (https://pixabay.com/users/tunetank-50201703/)
-  - Licence: Pixabay Content License (https://pixabay.com/service/license-summary/)
-  - Verification Status: **Source still unverified** (Upstream track duration specified as 2:24; local asset duration measured at 3:05 / 184.92s).
-  - Content ID Status: Registered with YouTube Content ID. Non-infringing under Pixabay Content License; clearable via Pixabay license certificate.
-  - Fallback: Complete silent fallback when audio files are absent (no placeholder synth tones).
-
-- **Space Flight Ambient Soundtrack (`space_flight_theme.mp3`)**:
-  - File / Path: Gitignored (`public/assets/audio/music/space_flight_theme.mp3` / `assets-src/music/viacheslavstarostin-space-ambient-cinematic-music-338203.mp3`)
-  - Track Title: _"Space Ambient Cinematic Music"_
-  - Artist / Composer: Viacheslav Starostin (`viacheslavstarostin`) (https://pixabay.com/users/viacheslavstarostin-35805728/)
-  - Track ID: `338203`
-  - Source URL: https://pixabay.com/music/ambient-space-ambient-cinematic-music-338203/
-  - Licence: Pixabay Content License (https://pixabay.com/service/license-summary/)
-  - Verification Status: **Verified** (Duration 3:00 / 180.22s, Track ID 338203).
-  - Content ID Status: Registered with automated digital fingerprinting.
-  - Fallback: Complete silent fallback when audio files are absent.
+Recorded effects in `public/assets/sound/fx/` come from Kenney's Sci-Fi Sounds and Interface Sounds (CC0, www.kenney.nl), cut, mixed and turned into seamless loops for this game. Where a recording is missing, the synthesiser in `src/game/audio.ts` stands in.
 
 ---
 
@@ -197,6 +168,8 @@ Every local file in `public/` is documented below with its author, license, and 
 | `pluto.jpg`                     | Texture      | NASA / JHUAPL / SwRI New Horizons    | Public Domain | https://photojournal.jpl.nasa.gov/catalog/PIA19952                                       |
 | `rocket-launch-roar.ogg`        | Audio        | NASA STS Program / Internet Archive  | Public Domain | https://archive.org/details/nasa-audio                                                   |
 | `rocket-launch-distant.ogg`     | Audio        | NASA STS Program / Internet Archive  | Public Domain | https://archive.org/details/nasa-audio                                                   |
+| `sound/music/*.mp3`             | Music        | Scott Buckley                        | CC-BY 4.0     | https://www.scottbuckley.com.au/library/                                                 |
+| `sound/fx/*.wav`                | Audio        | Kenney                               | CC0 1.0       | https://opengameart.org/content/sci-fi-sounds, https://opengameart.org/content/interface-sounds |
 | `orbitron-latin.woff2`          | Font         | Matt McInerney                       | OFL-1.1       | http://scripts.sil.org/OFL                                                               |
 | `plus-jakarta-sans-latin.woff2` | Font         | Ghaith Zahid, Tokotype               | OFL-1.1       | https://github.com/tokotype/PlusJakartaSans                                              |
 | `jetbrains-mono-latin.woff2`    | Font         | JetBrains s.r.o.                     | OFL-1.1       | https://www.jetbrains.com/lp/mono/                                                       |

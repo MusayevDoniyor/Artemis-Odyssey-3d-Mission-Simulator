@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { buildOrion, makePlume, materials, type Plume } from '../flight/craft';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { behind, MouseLook } from '../game/look';
+import { Quality } from '../game/quality';
 import { buildLander } from '../moon/lander';
 import { clamp, EARTH } from '../sim/artemis2/constants';
 import { ALTITUDE, N, type Docking } from '../sim/dock/docking';
@@ -41,19 +42,18 @@ export class DockScene {
   private pitch = 0.3;
   private zoom = 1;
   private clock = 0;
-  private slow = 0;
   private gone = false;
   private size = { w: 0, h: 0 };
   readonly mouse: MouseLook;
+  private quality: Quality;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: window.devicePixelRatio > 1.2 ? 2 : 4 }));
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
     this.composer.addPass(new RenderPass(this.space, this.spaceCam));
     const pass = new RenderPass(this.near, this.cam);
     pass.clear = false;
@@ -62,14 +62,14 @@ export class DockScene {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.7);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    const sun = new THREE.DirectionalLight(0xfff4e2, 3.3);
+    this.quality = new Quality(this.renderer, { composer: this.composer, bloom: this.bloom, sun }, () => this.resize(this.size.w, this.size.h));
     // Sized before the heavy work starts: later the page would have to wait for the graphics card.
     this.resize(canvas.clientWidth, canvas.clientHeight);
     this.room = roomLight(this.renderer);
     this.near.environmentIntensity = 0.22;
     this.buildSpace();
-    const sun = new THREE.DirectionalLight(0xfff4e2, 3.3);
     sun.position.copy(SUN).multiplyScalar(90);
-    sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
@@ -175,6 +175,7 @@ export class DockScene {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     window.removeEventListener('pagehide', this.release);
     window.removeEventListener('pageshow', this.onShow);
+    this.quality.dispose();
     this.composer.dispose();
     this.release();
   }
@@ -236,11 +237,6 @@ export class DockScene {
     }
     this.spaceCam.quaternion.copy(this.cam.quaternion);
     this.composer.render();
-    this.slow = clamp(this.slow + (dt > 0.04 ? 5 * dt : dt > 0.026 ? dt : -dt), 0, 3);
-    if (this.slow >= 3 && this.renderer.getPixelRatio() > 0.7) {
-      this.slow = 0;
-      this.renderer.setPixelRatio(this.renderer.getPixelRatio() * 0.85);
-      this.resize(w, h);
-    }
+    this.quality.watch(dt);
   }
 }

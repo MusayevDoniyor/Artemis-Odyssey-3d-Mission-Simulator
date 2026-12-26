@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { behind, MouseLook } from '../game/look';
+import { Quality } from '../game/quality';
 import { AU_KM, BODIES, bodyOf, MOONS, pathOf, placeOf, type BodyId, type MoonSpec, type Vec } from '../sim/solar/system';
 
 const V = THREE.Vector3;
@@ -44,6 +45,7 @@ export class SolarScene {
   /** Pixels covered by panels. */
   room = { left: 0, right: 0, bottom: 0 };
   readonly mouse: MouseLook;
+  private quality: Quality;
   private real = 0;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -72,7 +74,7 @@ export class SolarScene {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.quality = new Quality(this.renderer, {}, () => this.resize(this.size.w, this.size.h));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene.background = new THREE.Color(0x020203);
     this.scene.add(this.light, new THREE.AmbientLight(0x8fa6c8, 0.12));
@@ -95,6 +97,7 @@ export class SolarScene {
   dispose() {
     this.gone = true;
     cancelAnimationFrame(this.raf);
+    this.quality.dispose();
     this.mouse.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('click', this.onClick);
@@ -381,6 +384,7 @@ export class SolarScene {
     this.stars.position.copy(this.cam.position);
     this.name();
     this.renderer.render(this.scene, this.cam);
+    this.quality.watch(dt);
   };
   /** Moves the name tags. The chosen body comes first, then the larger ones; a tag that would cover another hides. */
   private name() {

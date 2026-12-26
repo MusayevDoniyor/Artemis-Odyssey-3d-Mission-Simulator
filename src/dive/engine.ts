@@ -12,6 +12,7 @@ export class DiveEngine extends Cabin<Dive, DiveScene> {
   fast = true;
   /** The hot part of the fall, at three times the usual pace. */
   private rush = false;
+  protected readonly music = 'descent';
 
   constructor(canvas: HTMLCanvasElement, id: GiantId, notify: () => void) {
     super(new Dive(id), new DiveScene(canvas), notify);

@@ -1,4 +1,4 @@
-import { InvertMouse } from '../dock/InvertMouse';
+import { SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useState, type ReactNode } from 'react';
 import { clamp, DEG } from '../sim/artemis2/constants';
 import { LANDER, RETURN_PROP, TOUCHDOWN } from '../sim/lunar/lander';
@@ -72,7 +72,7 @@ export function Hud({ engine }: { engine: MoonEngine }) {
       </section>
       <section className="af-time am-sys">
         {m.warp > 1 && <span className="af-rate">{m.warp}× time</span>}
-        <button onClick={() => engine.toggleMute()} aria-pressed={engine.muted}>{engine.muted ? 'Sound off' : 'Sound on'}</button>
+        <SoundButton />
         <button onClick={() => engine.togglePause()}>Pause</button>
       </section>
       {danger ? <p className="af-log bad" role="alert">{danger}</p>
@@ -108,7 +108,7 @@ export function Hud({ engine }: { engine: MoonEngine }) {
           <button className="af-go" autoFocus onClick={() => engine.togglePause()}>Resume</button>
           {engine.retry && <button className="af-quiet" onClick={() => engine.resume(engine.retry!)}>Retry from {engine.retry.label.toLowerCase()}</button>}
           {engine.mode !== 'free' && <button className="af-quiet" onClick={() => engine.start(m.assist)}>Start over</button>}
-          <InvertMouse />
+          <SettingsButton />
           <button className="af-quiet" onClick={() => engine.title()}>{engine.mode === 'free' ? 'Choose another world' : 'Leave to title'}</button>
         </div>
       )}
