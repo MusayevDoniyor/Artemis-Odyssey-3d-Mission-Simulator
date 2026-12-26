@@ -1,3 +1,4 @@
+import { PhotoButton } from '../game/PhotoBar';
 import { SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useState, type ReactNode } from 'react';
 import { clamp, DEG } from '../sim/artemis2/constants';
@@ -108,6 +109,7 @@ export function Hud({ engine }: { engine: MoonEngine }) {
           <button className="af-go" autoFocus onClick={() => engine.togglePause()}>Resume</button>
           {engine.retry && <button className="af-quiet" onClick={() => engine.resume(engine.retry!)}>Retry from {engine.retry.label.toLowerCase()}</button>}
           {engine.mode !== 'free' && <button className="af-quiet" onClick={() => engine.start(m.assist)}>Start over</button>}
+          <PhotoButton photo={engine.scene.photo} />
           <SettingsButton />
           <button className="af-quiet" onClick={() => engine.title()}>{engine.mode === 'free' ? 'Choose another world' : 'Leave to title'}</button>
         </div>

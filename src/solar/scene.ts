@@ -383,8 +383,8 @@ export class SolarScene {
     }
     this.stars.position.copy(this.cam.position);
     this.name();
-    this.renderer.render(this.scene, this.cam);
     this.quality.watch(dt);
+    this.renderer.render(this.scene, this.cam);
   };
   /** Moves the name tags. The chosen body comes first, then the larger ones; a tag that would cover another hides. */
   private name() {

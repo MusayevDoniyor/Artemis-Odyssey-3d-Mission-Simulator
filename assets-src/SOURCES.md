@@ -55,3 +55,4 @@ All production assets are optimized (`gltf-transform`, WebP compression, audio n
 | 2026-12-26 | Music: The Distant Sun, Scott Buckley | https://www.scottbuckley.com.au/library/wp-content/uploads/2019/07/sb_monomyth_1_thedistantsun.mp3 | MP3 | CC-BY 4.0 (Scott Buckley) |
 | 2026-12-26 | Sci-Fi Sounds, Kenney | https://opengameart.org/sites/default/files/sci-fi_sounds.zip | ZIP | CC0 1.0 (Kenney) |
 | 2026-12-26 | Interface Sounds, Kenney | https://opengameart.org/content/interface-sounds | ZIP | CC0 1.0 (Kenney) |
+| 2026-12-26 | National flags, country-flags (from Wikimedia Commons) | https://github.com/hampusborgos/country-flags/tree/c09927e63705529bbf59ca6684cd9b23225dddad/svg | SVG | Public domain, as stated in its README |

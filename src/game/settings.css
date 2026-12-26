@@ -30,6 +30,6 @@
 .gs-credit a { color: var(--line); }
 .gs-corner { position: fixed; z-index: 7; top: 24px; right: 24px; }
 /* Missions have it in the pause window, the hangar and the map in their lists. */
-body:has(.af-time, .af-debrief, .ha, .so, .am-curtain) .gs-corner { display: none; }
+body:has(.af-time, .af-debrief, .ha, .so, .am-curtain, .af-photo) .gs-corner { display: none; }
 .gs-fps { position: fixed; z-index: 9; left: 4px; top: 2px; font: 500 12px 'JetBrains Mono', monospace; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
 @media (max-width: 900px) { .gs-corner { top: 12px; right: 12px; } }

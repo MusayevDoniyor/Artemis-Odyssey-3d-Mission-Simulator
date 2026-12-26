@@ -1,3 +1,4 @@
+import { loadFlag } from '../hangar/flags';
 import { loadLivery, type Livery } from '../hangar/livery';
 import { coat, label, letters, pattern, type Skin } from '../hangar/paint';
 import { buildCanopy, ringsOf, type Cloth } from './parachute';
@@ -532,8 +533,8 @@ export async function buildOrion(m: Mats): Promise<THREE.Group> {
 export async function buildCraft(): Promise<Craft> {
   const loader = getSharedGLTFLoader();
   const load = async (name: string) => (await loader.loadAsync(`/assets/artemis2/${name}.glb`)).scene;
-  const [crew, rs25, launcher] = await Promise.all([load('orion_cm'), load('rs25'), load('mobile_launcher'), letters()]);
   const look = loadLivery('sls');
+  const [crew, rs25, launcher] = await Promise.all([load('orion_cm'), load('rs25'), load('mobile_launcher'), letters(), loadFlag(look.flag)]);
   const m = repaint(materials(), look);
   const cone = coat(m.white.clone(), look.upper, look.finish);
   const swap = (root: THREE.Object3D, pick: (name: string) => THREE.Material | null) =>

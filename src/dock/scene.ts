@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { buildOrion, makePlume, materials, type Plume } from '../flight/craft';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { behind, MouseLook } from '../game/look';
+import { PhotoCamera } from '../game/photo';
 import { Quality } from '../game/quality';
 import { buildLander } from '../moon/lander';
 import { clamp, EARTH } from '../sim/artemis2/constants';
@@ -45,6 +46,7 @@ export class DockScene {
   private gone = false;
   private size = { w: 0, h: 0 };
   readonly mouse: MouseLook;
+  readonly photo: PhotoCamera;
   private quality: Quality;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -78,6 +80,12 @@ export class DockScene {
     this.near.add(sun, new THREE.HemisphereLight(0x0a0c12, 0x7fa6d8, 1.1), this.orion);
     this.mouse = new MouseLook(canvas);
     this.mouse.onMove = this.onMove;
+    let window_ = false;
+    this.photo = new PhotoCamera(this.cam, canvas, this.mouse, (on) => {
+      if (on) window_ = this.inside;
+      this.inside = !on && window_;
+      this.quality.sharpen(on);
+    });
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     canvas.addEventListener('webglcontextlost', this.onLost);
     window.addEventListener('pagehide', this.release);
@@ -170,6 +178,7 @@ export class DockScene {
     this.composer.setSize(w, h);
   }
   dispose() {
+    this.photo.stop();
     this.mouse.dispose();
     this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
@@ -235,8 +244,14 @@ export class DockScene {
       else c.clearViewOffset();
       c.updateProjectionMatrix();
     }
+    this.photo.place(p);
+    if (this.photo.on) {
+      this.spaceCam.fov = this.cam.fov;
+      this.spaceCam.updateProjectionMatrix();
+    }
     this.spaceCam.quaternion.copy(this.cam.quaternion);
-    this.composer.render();
     this.quality.watch(dt);
+    this.composer.render();
+    this.photo.drawn();
   }
 }

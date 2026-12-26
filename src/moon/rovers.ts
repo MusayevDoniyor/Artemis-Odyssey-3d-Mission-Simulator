@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { fuse, lathe, mesh, ring, sections, strut, type Mats } from '../flight/craft';
 import type { Ground } from '../sim/lunar/ground';
 import { CREW_ROVER, STRIDER, type Rover, type RoverSpec } from '../sim/world/rover';
+import { BUILT, type Livery } from '../hangar/livery';
+import { board, repainted } from '../hangar/paint';
 import { buildConsole } from './console';
 
 /** A drill at work: depth from 0 to 1, turning or cooling, and the time in seconds. */
@@ -126,7 +128,8 @@ const boxes = (into: THREE.Object3D) => (x: number, y: number, z: number, w: num
  * Crew rover, forward along +x. Built here in the manner of the proposed Lunar Terrain Vehicles:
  * a flat bed on four large metal wheels, tools in front, the crew standing at the back.
  */
-export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
+export function buildCrewRover(plain: Mats, suit: THREE.Object3D, look: Livery = BUILT): RoverModel {
+  const m = repainted(plain, look);
   const root = new THREE.Group();
   /** Everything the wheels carry; it goes up and down on them. */
   const body = new THREE.Group();
@@ -189,6 +192,7 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
     // Fabric keeps dust off the driver's legs.
     box(-1.18, 1.05, z, 0.78, 0.46, 0.018, m.paint);
   }
+  for (const o of board(look, 0.6, 0.32, m.paint.color.getHex(), -1.18, 1.1, 0.612)) body.add(o);
   body.add(strut(v(-0.82, 1.92, -0.6), v(-0.82, 1.92, 0.6), 0.028, m.gold), strut(v(-0.45, 0.9, 0), v(-0.3, 2.14, 0), 0.045, m.steel));
   body.add(strut(v(-0.62, 0.9, 0.2), v(-0.37, 1.55, 0), 0.02, m.steel), strut(v(-0.62, 0.9, -0.2), v(-0.37, 1.55, 0), 0.02, m.steel));
   const dash = buildConsole(m);
@@ -213,9 +217,10 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
   const tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.02, 0.01) });
   for (const z of [-0.55, 0.55]) box(-1.64, 0.72, z, 0.03, 0.06, 0.16, tail);
   part('lamps');
+  const one = wheelOf(wheel, 0.36, m);
   const wheels = [1, -1].flatMap((x) => [1, -1].map((z) => {
     const hub = new THREE.Group();
-    const spin = wheelOf(wheel, 0.36, m);
+    const spin = one.clone();
     hub.add(spin, guard(wheel, 0.36, m));
     // Two arms and a spring hold every wheel by itself.
     const arms = [limb(0.032, m.steel), limb(0.032, m.steel), limb(0.026, m.paint), limb(0.03, m.dark), limb(0, m.gold, coil(0.052, 0.011, 8))];
@@ -270,7 +275,8 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
  * Six-legged robot after JPL's ATHLETE. Every leg finds the ground by itself, so the deck stays almost level.
  * It rolls on its wheels, or locks them and walks on three legs at a time.
  */
-export function buildStrider(m: Mats): RoverModel {
+export function buildStrider(plain: Mats, look: Livery = BUILT): RoverModel {
+  const m = repainted(plain, look);
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -291,6 +297,7 @@ export function buildStrider(m: Mats): RoverModel {
   part('deck');
   box(-0.12, 0.27, 0, 0.62, 0.3, 0.72, m.paint);
   for (const z of [-0.24, 0, 0.24]) box(-0.12, 0.27, z, 0.64, 0.31, 0.03, m.dark);
+  for (const o of board(look, 0.54, 0.24, m.paint.color.getHex(), -0.12, 0.27, 0.364)) body.add(o);
   for (let i = 0; i < 7; i++) box(-0.445, 0.27, -0.27 + i * 0.09, 0.05, 0.22, 0.012, m.steel);
   body.add(pipe([v(0.18, 0.2, 0.15), v(0.3, 0.16, 0.12), v(0.38, 0.3, 0.05), v(0.38, 0.8, 0.03)], 0.012, m.dark));
   box(-0.12, 0.45, 0, 0.7, 0.03, 0.8, m.cells);
@@ -324,6 +331,7 @@ export function buildStrider(m: Mats): RoverModel {
   const THIGH = 0.82;
   const SHIN = 0.84;
   const REST = STRIDER.track / 2;
+  const one = wheelOf(STRIDER.wheel, 0.2, m);
   const legs = Array.from({ length: 6 }, (_, i) => {
     const a = ((i * 60 + 30) * Math.PI) / 180;
     const out = v(Math.cos(a), 0, Math.sin(a));
@@ -342,7 +350,7 @@ export function buildStrider(m: Mats): RoverModel {
     const shin = limb(0, m.paint, new THREE.CylinderGeometry(0.044, 0.068, 1, 16));
     const piston = limb(0.028, m.steel);
     const hub = new THREE.Group();
-    const spin = wheelOf(STRIDER.wheel, 0.2, m);
+    const spin = one.clone();
     hub.add(spin);
     for (const o of [joint, knee, thigh.rod, shin.rod, piston.rod]) o.userData.part = 'legs';
     hub.userData.part = 'wheels';

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { PhotoBar } from '../game/PhotoBar';
 import { useEngine } from '../game/useEngine';
 import '../flight/flight.css';
 import '../moon/moon.css';
@@ -25,7 +26,7 @@ export default function LaunchApp({ rocket }: { rocket: string | null }) {
       <canvas ref={canvas} className="af-main" aria-label="Rocket on its launch pad" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {(!engine || engine.screen === 'title') && <Title engine={engine} rocket={rocket} />}
-      {engine?.screen === 'flight' && <Hud engine={engine} />}
+      {engine?.screen === 'flight' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
     </div>
   );

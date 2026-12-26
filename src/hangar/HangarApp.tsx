@@ -2,11 +2,13 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import * as THREE from 'three';
 import '../flight/flight.css';
 import { soundSynth } from '../game/audio';
+import { savePicture } from '../game/photo';
 import { SettingsButton } from '../game/SettingsWindow';
 import { loadCrewModule, materials, type Mats } from '../flight/craft';
 import { getSharedGLTFLoader } from '../flight/loader';
 import { build, deltaV, ENGINES, heightOf, liftoffMass, LOADS, ROCKETS, TANKS, thrustToWeight, UPPER_TANKS, UPPERS, type Design, type RocketSpec } from '../sim/rocket/spec';
 import { apolloExhibit, crewRoverExhibit, landerExhibit, orionExhibit, perseveranceExhibit, probeExhibit, rocketExhibit, striderExhibit, suitExhibit, type Exhibit } from './exhibits';
+import { loadFlag } from './flags';
 import { loadLivery, saveLivery, type Livery } from './livery';
 import { freeModel, letters } from './paint';
 import { Paintshop } from './Paintshop';
@@ -21,6 +23,8 @@ interface Item {
   group: string;
   make?: (k: Kit) => Exhibit | Promise<Exhibit>;
   spec?: RocketSpec;
+  /** Same as `make`, for things the player can paint. */
+  dress?: (k: Kit, look: Livery) => Exhibit;
   /** Page where this thing is used. */
   play?: [string, string];
 }
@@ -35,11 +39,14 @@ const ITEMS: Item[] = [
   { id: 'lander', name: 'Moon lander', about: 'Sixteen metres tall. Drawn after the published size and layout of Blue Moon Mark 2.', group: 'Spacecraft', make: (k) => landerExhibit(k.m), play: ['Land it', '?mission=moon'] },
   { id: 'apollo', name: 'Apollo lander', about: 'It put twelve people on the Moon between 1969 and 1972. Model by NASA.', group: 'Spacecraft', make: () => apolloExhibit(), play: ['Visit Eagle', '?mission=free&world=moon'] },
   { id: 'probe', name: 'Galileo probe', about: 'The only machine that has been inside Jupiter, in 1995. Built here after NASA’s drawing and photos.', group: 'Spacecraft', make: (k) => probeExhibit(k.m), play: ['Drop it', '?mission=dive'] },
-  { id: 'rover', name: 'Crew rover', about: 'An open car for two, drawn after the plans for the Lunar Terrain Vehicle.', group: 'Rovers', make: (k) => crewRoverExhibit(k.m, k.suit), play: ['Drive it', '?mission=moon'] },
-  { id: 'robot', name: 'Walking robot', about: 'It rolls, and where wheels fail it walks. Drawn here after ATHLETE, a robot NASA tested on Earth.', group: 'Rovers', make: (k) => striderExhibit(k.m), play: ['Drive it', '?mission=free'] },
+  { id: 'rover', name: 'Crew rover', about: 'An open car for two, drawn after the plans for the Lunar Terrain Vehicle.', group: 'Rovers', dress: (k, l) => crewRoverExhibit(k.m, k.suit, l), play: ['Drive it', '?mission=moon'] },
+  { id: 'robot', name: 'Walking robot', about: 'It rolls, and where wheels fail it walks. Drawn here after ATHLETE, a robot NASA tested on Earth.', group: 'Rovers', dress: (k, l) => striderExhibit(k.m, l), play: ['Drive it', '?mission=free'] },
   { id: 'perseverance', name: 'Perseverance', about: 'A robot geologist, on Mars since February 2021. Model by NASA.', group: 'Rovers', make: () => perseveranceExhibit(), play: ['Drive it', '?mission=mars'] },
-  { id: 'suit', name: 'Space suit', about: 'A spacecraft for one person. Model of the Z-2 test suit by NASA.', group: 'People', make: (k) => suitExhibit(k.suit), play: ['Walk in it', '?mission=moon'] },
+  { id: 'suit', name: 'Space suit', about: 'A spacecraft for one person. Model of the Z-2 test suit by NASA.', group: 'People', dress: (k, l) => suitExhibit(k.suit, l), play: ['Walk in it', '?mission=moon'] },
 ];
+/** Everything that shares one look when asked to: all rockets, or all that drives and walks. */
+const ROCKET_IDS = [...ROCKETS.map((r) => r.id), 'own'];
+const GROUND_IDS = ITEMS.filter((i) => i.dress).map((i) => i.id);
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement && ['text', 'search'].includes(e.target.type);
 const num = (v: number, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 /** Speed a rocket needs, with what gravity and air take away. */
@@ -63,8 +70,11 @@ export default function HangarApp({ open }: { open: string | null }) {
   const own = item === 'own';
   const it = ITEMS.find((i) => i.id === item);
   const spec = own ? build(design) : it?.spec;
-  const look = spec && (looks[spec.id] ?? loadLivery(spec.id));
-  const paint = JSON.stringify(look);
+  const coat = spec?.id ?? (it?.dress && it.id);
+  const look = coat ? looks[coat] ?? loadLivery(coat) : undefined;
+  // The driver of the rover wears the suit.
+  const suit = item === 'rover' && (looks.suit ?? loadLivery('suit'));
+  const paint = JSON.stringify([look, suit]);
   const shown = useRef<{ item: string; exhibit: Exhibit } | null>(null);
 
   useEffect(() => {
@@ -97,7 +107,7 @@ export default function HangarApp({ open }: { open: string | null }) {
     };
   }, []);
 
-  // Shows the chosen thing. Ready models are kept, except rockets, which are painted and rebuilt all the time.
+  // Shows the chosen thing. Ready models are kept, except those that are painted and rebuilt all the time.
   useEffect(() => {
     if (!kit || !scene) return;
     let live = true;
@@ -109,10 +119,13 @@ export default function HangarApp({ open }: { open: string | null }) {
       shown.current = { item, exhibit: e };
       setExhibit(e);
     };
-    if (spec && look) {
+    if (look) {
       if (own) saveDesign(design);
       // Typing and dragging a colour change it many times a second; one rebuild at the end is enough.
-      const wait = window.setTimeout(() => show(rocketExhibit(kit.m, spec, kit.crew, look)), shown.current?.item === item ? 120 : 0);
+      const wait = window.setTimeout(async () => {
+        await Promise.all([loadFlag(look.flag), suit && loadFlag(suit.flag)]);
+        if (live) show(spec ? rocketExhibit(kit.m, spec, kit.crew, look) : it!.dress!(kit, look));
+      }, shown.current?.item === item ? 120 : 0);
       return () => {
         live = false;
         window.clearTimeout(wait);
@@ -128,7 +141,7 @@ export default function HangarApp({ open }: { open: string | null }) {
   useEffect(() => {
     if (!scene) return;
     scene.open = apart;
-    scene.close = !!spec && painting && !quiz;
+    scene.close = !!look && painting && !quiz;
     scene.mark(picked);
     scene.onPick = (id) => choose(id);
   });
@@ -163,22 +176,17 @@ export default function HangarApp({ open }: { open: string | null }) {
     } else setQuiz({ ...quiz, wrong: id });
   };
   const repaint = (l: Livery) => {
-    saveLivery(spec!.id, l);
-    setLooks({ ...looks, [spec!.id]: l });
+    saveLivery(coat!, l);
+    setLooks({ ...looks, [coat!]: l });
   };
   const repaintAll = () => {
-    const all = Object.fromEntries([...ROCKETS.map((r) => r.id), 'own'].map((id) => [id, { ...look!, name: (looks[id] ?? loadLivery(id)).name }]));
+    const all = Object.fromEntries((spec ? ROCKET_IDS : GROUND_IDS).map((id) => [id, { ...look!, name: (looks[id] ?? loadLivery(id)).name }]));
     for (const [id, l] of Object.entries(all)) saveLivery(id, l);
-    setLooks(all);
+    setLooks({ ...looks, ...all });
   };
   const picture = async () => {
     const blob = await scene!.picture();
-    if (!blob) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    if (blob) savePicture(blob, title);
   };
   const ask = () => {
     const ids = exhibit!.parts.filter((p) => p.ask).map((p) => p.id);
@@ -243,19 +251,19 @@ export default function HangarApp({ open }: { open: string | null }) {
         ) : (
           <>
             <h2>{title}</h2>
-            {spec && (
+            {look && (
               <div className="ha-tabs">
                 <button aria-pressed={!painting} onClick={() => setPainting(false)}>{own ? 'Build' : 'About'}</button>
                 <button aria-pressed={painting} onClick={() => { setPainting(true); setApart(0); }}>Flag and paint</button>
               </div>
             )}
-            {spec && painting ? <Paintshop key={item} spec={spec} look={look!} set={repaint} setAll={repaintAll} save={picture} /> : (
+            {look && painting ? <Paintshop key={item} id={coat!} spec={spec} look={look} set={repaint} setAll={repaintAll} save={picture} /> : (
               <>
                 {own ? <Builder design={design} set={setDesign} /> : <p>{it!.about}</p>}
                 {spec && <Numbers spec={spec} />}
               </>
             )}
-            {!spec && <p className="af-note">Click any part to learn what it does.</p>}
+            {!spec && !(look && painting) && <p className="af-note">Click any part to learn what it does.</p>}
           </>
         )}
       </aside>

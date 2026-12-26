@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PhotoBar } from '../game/PhotoBar';
 import { useEngine } from '../game/useEngine';
 import '../flight/flight.css';
 import { MoonMission } from '../sim/lunar/mission';
@@ -23,7 +24,7 @@ export default function MoonApp({ mode, world }: { mode: Mode; world: string | n
       {mode === 'free'
         ? engine?.screen === 'title' && <Atlas engine={engine} world={world} />
         : (!engine || engine.screen === 'title') && <Title engine={engine} mode={mode} />}
-      {engine?.screen === 'flight' && <Hud engine={engine} />}
+      {engine?.screen === 'flight' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
       {engine?.curtain && <div className="am-curtain" role="status"><p>{engine.curtain}</p></div>}
     </div>

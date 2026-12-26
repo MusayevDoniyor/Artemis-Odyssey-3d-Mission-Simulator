@@ -227,3 +227,8 @@
   .af .af-home h1 { font-size: 48px; }
   .af .af-home .af-choice { padding-block: 9px; }
 }
+
+/* Photo mode */
+.af-photo { position: absolute; z-index: 3; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 14px; background: var(--plate); }
+.af-photo p { font-size: 14px; }
+.af-photo p:empty { display: none; }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { PhotoBar } from '../game/PhotoBar';
 import { LOSSES, STEPS } from './content';
 import { Controls } from './Controls';
 import type { Engine } from './engine';
@@ -46,8 +47,9 @@ export default function FlightApp() {
 
   const inOrbit = !!engine && engine.screen === 'flight' && engine.mission.phase === 'orbit';
   const debrief = engine?.screen === 'debrief';
-  const main = debrief && engine.mission.flight ? 'map' : inOrbit ? engine.view : 'ship';
-  const showBoth = inOrbit;
+  const photo = engine?.scene.photo.on ? engine.scene.photo : null;
+  const main = photo ? 'ship' : debrief && engine.mission.flight ? 'map' : inOrbit ? engine.view : 'ship';
+  const showBoth = inOrbit && !photo;
   const title = !engine || engine.screen === 'title';
 
   return (
@@ -64,7 +66,7 @@ export default function FlightApp() {
       {failed && <p className="af-error" role="alert">The game could not be loaded. Check your connection and reload the page.</p>}
       {title && <Title engine={engine} />}
       {engine?.screen === 'briefing' && <Briefing engine={engine} />}
-      {engine?.screen === 'flight' && engine.mission.phase !== 'done' && <Suspense><Hud engine={engine} /></Suspense>}
+      {engine?.screen === 'flight' && engine.mission.phase !== 'done' && (photo ? <PhotoBar photo={photo} /> : <Suspense><Hud engine={engine} /></Suspense>)}
       {debrief && <Debrief engine={engine} />}
     </div>
   );

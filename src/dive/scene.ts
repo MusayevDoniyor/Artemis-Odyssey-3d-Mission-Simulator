@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { materials } from '../flight/craft';
 import { behind, MouseLook } from '../game/look';
+import { PhotoCamera } from '../game/photo';
 import { Quality } from '../game/quality';
 import { makeGlow } from '../moon/entry';
 import { clamp } from '../sim/artemis2/constants';
@@ -97,6 +98,7 @@ export class DiveScene {
   private gone = false;
   private size = { w: 0, h: 0 };
   readonly mouse: MouseLook;
+  readonly photo: PhotoCamera;
   private quality: Quality;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -134,6 +136,7 @@ export class DiveScene {
     this.scene.add(this.far, this.sky, this.stars, this.probe, this.sun, this.fill);
     this.mouse = new MouseLook(canvas);
     this.mouse.onMove = this.onMove;
+    this.photo = new PhotoCamera(this.cam, canvas, this.mouse, (on) => this.quality.sharpen(on));
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     canvas.addEventListener('webglcontextlost', this.onLost);
     window.addEventListener('pagehide', this.release);
@@ -189,6 +192,7 @@ export class DiveScene {
   }
   dispose() {
     this.quality.dispose();
+    this.photo.stop();
     this.mouse.dispose();
     this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
@@ -289,9 +293,11 @@ export class DiveScene {
     // Beside the text of a page, or a little above the panel of instruments.
     this.cam.setViewOffset(w, h, -this.offset * w, this.offset ? 0 : 0.06 * h, w, h);
     this.cam.updateProjectionMatrix();
+    this.photo.place(mid);
     this.sky.position.copy(this.cam.position);
     this.stars.position.copy(this.cam.position);
-    this.renderer.render(this.scene, this.cam);
     this.quality.watch(dt);
+    this.renderer.render(this.scene, this.cam);
+    this.photo.drawn();
   }
 }

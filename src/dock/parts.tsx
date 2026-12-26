@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PhotoButton } from '../game/PhotoBar';
+import type { PhotoCamera } from '../game/photo';
 import { SettingsButton, SoundButton } from '../game/SettingsWindow';
 
 /** What the shared screens need from an engine. */
@@ -6,6 +8,7 @@ interface Host {
   mission: { log: Array<{ text: string; tone: 'info' | 'bad' }>; warp: number };
   paused: boolean;
   logAge: number;
+  scene: { photo: PhotoCamera };
   next(): string | null;
   run(): void;
   hold(code: string, on: boolean): void;
@@ -62,6 +65,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
           {keys}
           <button className="af-go" autoFocus onClick={() => engine.togglePause()}>Resume</button>
           <button className="af-quiet" onClick={restart}>Start over</button>
+          <PhotoButton photo={engine.scene.photo} />
           <SettingsButton />
           <button className="af-quiet" onClick={leave}>Leave to title</button>
         </div>

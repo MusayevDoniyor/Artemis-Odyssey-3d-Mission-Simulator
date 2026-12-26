@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DECK_HEIGHT, loadCrewModule, materials, mesh, strut } from '../flight/craft';
 import { Fireball, FlightScene } from '../flight/scene';
 import { loadLivery } from '../hangar/livery';
+import { loadFlag } from '../hangar/flags';
 import { freeModel, letters } from '../hangar/paint';
 import { buildRocket, type RocketModel } from '../hangar/rocket';
 import type { Mission } from '../sim/artemis2/mission';
@@ -26,7 +27,7 @@ export class RocketScene extends FlightScene {
     super(canvas);
   }
   async load(): Promise<void> {
-    [this.crew] = await Promise.all([loadCrewModule(this.m), letters()]);
+    [this.crew] = await Promise.all([loadCrewModule(this.m), letters(), loadFlag(loadLivery(this.spec.id).flag)]);
     if (this.disposed) return;
     this.put();
     await this.warm();
@@ -177,7 +178,8 @@ export class RocketScene extends FlightScene {
       d.object.removeFromParent();
       return false;
     });
-    this.composer.render(dt);
     this.quality.watch(dt);
+    this.composer.render(dt);
+    this.photo.drawn();
   }
 }

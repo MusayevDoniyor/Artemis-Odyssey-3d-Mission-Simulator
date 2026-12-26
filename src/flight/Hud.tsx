@@ -1,3 +1,4 @@
+import { PhotoButton } from '../game/PhotoBar';
 import { SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ascentGuide } from '../sim/artemis2/ascent';
@@ -67,6 +68,7 @@ export function Hud({ engine }: { engine: Engine }) {
           <Controls />
           <button className="af-go" autoFocus onClick={() => engine.togglePause()}>Resume</button>
           <button className="af-quiet" onClick={() => { engine.brief(m.assist); engine.fly(); }}>Restart from the pad</button>
+          <PhotoButton photo={engine.scene.photo} />
           <SettingsButton />
           <button className="af-quiet" onClick={() => engine.title()}>Leave to title</button>
         </div>

@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
+import type { Livery } from '../hangar/livery';
+import { sign } from '../hangar/paint';
 
 /** NASA's Z-2 suit is one stiff piece. Bones are fitted to its measured shape so that it can walk. */
 const BONES: Array<{ name: string; parent: number; at: [number, number, number] }> = [
@@ -25,17 +28,90 @@ function shares(x: number, y: number, z: number): number[] {
   return [(1 - leg) * (1 - arm), thigh * left, low * left, thigh * (1 - left), low * (1 - left), (1 - leg) * arm * left, (1 - leg) * arm * (1 - left)];
 }
 
+/** The one mesh of NASA's model. */
+export function suitMesh(source: THREE.Object3D): THREE.Mesh {
+  let found: THREE.Mesh | null = null;
+  source.traverse((o) => { if (o instanceof THREE.Mesh) found ??= o; });
+  if (!found) throw new Error('The suit model is empty');
+  return found;
+}
+/** Signs on the upper body: part in the hangar, middle and size, bearing it faces, and what it shows. */
+const SIGNS: Array<{ part: string; at: [number, number, number]; w: number; h: number; turn: number; what: Parameters<typeof sign>[4] }> = [
+  { part: 'pack', at: [0, 1.42, -0.4], w: 0.3, h: 0.25, turn: Math.PI, what: { flag: true, text: true } },
+  { part: 'chest', at: [0, 1.48, 0.2], w: 0.22, h: 0.05, turn: 0, what: { text: true } },
+];
+/** Flag patch on the left shoulder of NASA's model: its top corner beside the pole and its edges, in pixels of the picture. */
+const PATCH = { size: 1024, at: [58, 653.2], across: [9, 37.5], down: [-26.8, 5.8] };
+function shoulder(g: THREE.BufferGeometry, look: Livery): THREE.Mesh | null {
+  const paint = sign(look, 0.141, 0.1, 0, { flag: true, back: 0xd9d6cc });
+  if (!paint) return null;
+  const uv = g.getAttribute('uv');
+  const index = g.getIndex()!;
+  const along = (x: number, y: number, [a, b]: number[]) => (x * a + y * b) / (a * a + b * b);
+  const place = Array.from({ length: uv.count }, (_, i) => {
+    const [x, y] = [uv.getX(i) * PATCH.size - PATCH.at[0], uv.getY(i) * PATCH.size - PATCH.at[1]];
+    return [along(x, y, PATCH.across), along(x, y, PATCH.down)];
+  });
+  const inside = (i: number) => place[i].every((v) => v > -0.08 && v < 1.08);
+  const list: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (t.every(inside)) list.push(...t);
+  }
+  const patch = new THREE.BufferGeometry();
+  patch.setAttribute('position', g.getAttribute('position'));
+  patch.setAttribute('normal', g.getAttribute('normal'));
+  patch.setAttribute('uv', new THREE.Float32BufferAttribute(place.flatMap(([x, y]) => [x, 1 - y]), 2));
+  patch.setIndex(list);
+  // Only its own corners, so that it is measured as the small thing it is.
+  const o = new THREE.Mesh(patch.toNonIndexed(), paint);
+  o.userData = { on: 'armsL' };
+  return o;
+}
+/** A copy of the suit in the player's colour with their flag and words printed on the cloth. */
+export function dressSuit(source: THREE.Object3D, look: Livery): THREE.Group {
+  const plain = suitMesh(source);
+  const cloth = (plain.material as THREE.MeshStandardMaterial).clone();
+  if (look.body >= 0) cloth.color.setHex(look.body);
+  const body = new THREE.Mesh(plain.geometry, cloth);
+  const root = new THREE.Group();
+  root.add(body);
+  const pos = plain.geometry.getAttribute('position');
+  const index = plain.geometry.getIndex()!;
+  for (const s of SIGNS) {
+    const paint = sign(look, s.w, s.h, look.body >= 0 ? look.body : 0xefeee9, s.what);
+    if (!paint) continue;
+    // Only the cloth under the sign has to be cut to its shape.
+    const reach = Math.max(s.w, s.h) + 0.05;
+    const near = (i: number) => Math.abs(pos.getX(i) - s.at[0]) < reach && Math.abs(pos.getY(i) - s.at[1]) < reach && Math.abs(pos.getZ(i) - s.at[2]) < reach;
+    const list: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (t.some(near)) list.push(...t);
+    }
+    const patch = new THREE.BufferGeometry();
+    patch.setAttribute('position', pos);
+    patch.setAttribute('normal', plain.geometry.getAttribute('normal'));
+    patch.setIndex(list);
+    const o = new THREE.Mesh(new DecalGeometry(new THREE.Mesh(patch), new THREE.Vector3(...s.at), new THREE.Euler(0, s.turn, 0), new THREE.Vector3(s.w, s.h, 0.2)), paint);
+    o.userData = { on: s.part };
+    root.add(o);
+  }
+  const flag = shoulder(plain.geometry, look);
+  if (flag) root.add(flag);
+  root.traverse((o) => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
+  body.castShadow = true;
+  return root;
+}
+
 export interface Suit {
   root: THREE.Group;
   /** `stride` is the distance walked, `pace` 0 to 1, `air` 0 to 1 while hopping, `dig` 0 to 1 while bending to the ground. */
   pose(stride: number, pace: number, air: number, dig: number, clock: number): void;
 }
-export function rigSuit(source: THREE.Object3D): Suit {
-  let found: THREE.Mesh | null = null;
-  source.traverse((o) => { if (o instanceof THREE.Mesh) found ??= o; });
-  const stiff = found as THREE.Mesh | null;
-  if (!stiff) throw new Error('The suit model is empty');
-  const geometry = stiff.geometry.clone() as THREE.BufferGeometry;
+/** A copy of a shape whose points know how much each bone pulls them. */
+function skinned(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geometry = shape.clone();
   const pos = geometry.getAttribute('position');
   const index = new Uint16Array(pos.count * 4);
   const weight = new Float32Array(pos.count * 4);
@@ -49,6 +125,10 @@ export function rigSuit(source: THREE.Object3D): Suit {
   }
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  return geometry;
+}
+/** Makes a dressed suit walk. The signs bend with the cloth under them. */
+export function rigSuit(source: THREE.Object3D): Suit {
   const bones = BONES.map(({ name, parent, at }) => {
     const b = new THREE.Bone();
     b.name = name;
@@ -57,14 +137,19 @@ export function rigSuit(source: THREE.Object3D): Suit {
     return b;
   });
   BONES.forEach(({ parent }, i) => { if (parent >= 0) bones[parent].add(bones[i]); });
-  const mesh = new THREE.SkinnedMesh(geometry, stiff.material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  mesh.add(bones[0]);
-  mesh.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(bones));
   const root = new THREE.Group();
-  root.add(mesh);
+  root.add(bones[0]);
+  root.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+  source.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const mesh = new THREE.SkinnedMesh(skinned(o.geometry), o.material);
+    mesh.castShadow = o.castShadow;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.bind(skeleton, new THREE.Matrix4());
+    root.add(mesh);
+  });
   const [body, thighL, shinL, thighR, shinR, armL, armR] = bones;
   return {
     root,

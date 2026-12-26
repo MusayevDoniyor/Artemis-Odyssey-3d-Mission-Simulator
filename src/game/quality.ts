@@ -22,6 +22,7 @@ interface Parts {
 export class Quality {
   private level: QualityLevel | null = null;
   private slow = 0;
+  private kept = 1;
   private readonly off: () => void;
 
   /** `refit` sizes the scene's buffers again after the pixel ratio changed. */
@@ -57,7 +58,13 @@ export class Quality {
     this.renderer.setPixelRatio(ratio);
     this.refit();
   }
-  /** Call after each picture with the seconds since the last one. */
+  /** Full sharpness of the screen while the player takes photos, then back to what the game ran at. */
+  sharpen(on: boolean) {
+    const now = this.renderer.getPixelRatio();
+    if (on) this.kept = now;
+    this.scale(on ? Math.max(now, window.devicePixelRatio) : this.kept);
+  }
+  /** Call before each picture with the seconds since the last one: a new size wipes the canvas, so it must be drawn right after. */
   watch(dt: number) {
     if (this.level === 'medium' || this.level === 'high') return;
     // It takes about three seconds below 40 frames per second, and much less below 25.

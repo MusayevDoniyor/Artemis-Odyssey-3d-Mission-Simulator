@@ -35,7 +35,8 @@ export class HangarScene {
   set close(on: boolean) {
     if (on === this.near) return;
     this.near = on;
-    this.zoom = on ? 0.5 : 1;
+    // A rocket is tall and thin; a rover or a suit already fills the picture.
+    this.zoom = on && this.whole.max.y > 8 ? 0.5 : 1;
     if (on) this.heading = FRONT - 0.3;
   }
   /** 0 is whole, 1 is fully apart. */
@@ -64,6 +65,8 @@ export class HangarScene {
   private pitch = 0.08;
   private zoom = 1;
   private idle = 0;
+  /** Pictures to wait after a new model. */
+  private settling = 0;
   private moved = 0;
   private raf = 0;
   private last = 0;
@@ -120,6 +123,7 @@ export class HangarScene {
   /** Puts a model on the floor. `scale` shows a person beside it, `same` keeps the view: it is the last model with a change. */
   show(e: Exhibit, scale: boolean, same = false) {
     this.mark(null);
+    this.settling = 5;
     if (this.exhibit) this.holder.remove(this.exhibit.root);
     this.exhibit = e;
     this.holder.add(e.root);
@@ -324,7 +328,9 @@ export class HangarScene {
     this.cam.aspect = w / h;
     this.cam.setViewOffset(w, h, (this.room.right - this.room.left) / 2, (this.room.bottom - this.room.top) / 2, w, h);
     this.cam.updateProjectionMatrix();
+    // The pause while a model is built says nothing about how fast the picture is drawn.
+    this.quality.watch(this.settling > 0 ? 0 : dt);
+    this.settling = Math.max(0, this.settling - 1);
     this.renderer.render(this.scene, this.cam);
-    this.quality.watch(dt);
   };
 }

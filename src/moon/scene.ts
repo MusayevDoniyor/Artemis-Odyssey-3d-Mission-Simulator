@@ -5,6 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, materials } from '../flight/craft';
 import { behind, MouseLook } from '../game/look';
+import { PhotoCamera } from '../game/photo';
 import { Quality } from '../game/quality';
 import { settings } from '../game/settings';
 import { roomLight, warm, warmBloom } from '../game/warm';
@@ -15,13 +16,15 @@ import { WORLDS, type World } from '../sim/world/worlds';
 import { buildEntry, type EntryModel } from './entry';
 import { buildLander, type LanderModel } from './lander';
 import { LOOKS, type Look } from './looks';
+import { loadFlag } from '../hangar/flags';
 import { loadLivery } from '../hangar/livery';
+import { letters } from '../hangar/paint';
 import { buildArray, buildBags, buildDust, buildFlag, buildGate, buildPrints, buildRock, buildTracks, buildTubes, buildMound, PRINTS, Spray, TRACKS } from './props';
 import { loadApollo } from './apollo';
 import { buildCrewRover, buildStrider, dressPerseverance, type RoverModel, type Work } from './rovers';
 import type { LandingSite } from './site';
 import { buildSky, type Sky } from './sky';
-import { rigSuit, type Suit } from './suit';
+import { dressSuit, rigSuit, type Suit } from './suit';
 import type { Stage, View } from '../sim/world/stage';
 import type { Ground } from '../sim/lunar/ground';
 import type { Rover, RoverSpec } from '../sim/world/rover';
@@ -105,6 +108,7 @@ export class MoonScene {
   onLook: ((dx: number, dy: number) => void) | null = null;
   private me!: Suit;
   readonly mouse: MouseLook;
+  readonly photo: PhotoCamera;
   private quality: Quality;
   private bloom: UnrealBloomPass;
   private room: Promise<THREE.Texture>;
@@ -136,6 +140,12 @@ export class MoonScene {
     canvas.addEventListener('webglcontextlost', this.onLost);
     this.mouse = new MouseLook(canvas);
     this.mouse.onMove = this.onMove;
+    let eyes = false;
+    this.photo = new PhotoCamera(this.cam, canvas, this.mouse, (on) => {
+      if (on) eyes = this.first;
+      this.first = !on && eyes;
+      this.quality.sharpen(on);
+    });
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
   }
 
@@ -143,23 +153,24 @@ export class MoonScene {
   async load(robot = false): Promise<void> {
     const m = materials();
     const loader = getSharedGLTFLoader();
+    const looks = { rover: loadLivery('rover'), robot: loadLivery('robot'), suit: loadLivery('suit'), rocket: loadLivery('sls') };
     const [orion, suit, perseverance] = await Promise.all([
       buildOrion(m), loader.loadAsync('/assets/moon/z2_suit.glb'), robot ? loader.loadAsync('/assets/crafts/perseverance.glb') : null,
+      letters(), ...Object.values(looks).map((l) => loadFlag(l.flag)),
     ]);
     if (this.disposed) return;
     this.model = buildLander(m);
     this.craft.add(this.model.root);
     this.orion = orion;
-    this.crew = suit.scene;
-    this.crew.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
-    this.rovers = { crew: buildCrewRover(m, this.crew), strider: buildStrider(m), robot: perseverance ? dressPerseverance(perseverance.scene, perseverance.animations) : null };
+    this.crew = dressSuit(suit.scene, looks.suit);
+    this.rovers = { crew: buildCrewRover(m, this.crew, looks.rover), strider: buildStrider(m, looks.robot), robot: perseverance ? dressPerseverance(perseverance.scene, perseverance.animations) : null };
     if (robot) {
       this.entry = buildEntry(m);
       this.scene.add(this.entry.root);
     }
-    this.me = rigSuit(suit.scene);
+    this.me = rigSuit(this.crew);
     this.rock = buildRock();
-    this.flag = buildFlag(m.steel, loadLivery('sls').flag);
+    this.flag = buildFlag(m.steel, looks.rocket.flag);
     this.dust = buildDust();
     this.prints = buildPrints();
     this.tracks = buildTracks();
@@ -239,6 +250,7 @@ export class MoonScene {
 
   dispose() {
     this.disposed = true;
+    this.photo.stop();
     this.mouse.dispose();
     this.canvas.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pagehide', this.release);
@@ -364,6 +376,7 @@ export class MoonScene {
     else u.uLamp.value.w = 0;
 
     this.camera(m, dt, title, ux, uz);
+    this.photo.place(this.aimAt, high ? undefined : (x, z) => ground.height(x, z) + 0.25);
 
     // Sunlight on whatever is watched fades when the ground around it lies in shadow.
     const focus = riding ? new THREE.Vector3(out.rover.x, out.rover.y, out.rover.z) : this.craft.position.clone().addScaledVector(axis, 7);
@@ -379,8 +392,9 @@ export class MoonScene {
       u.uDaylight.value = share;
     }
     terrain.update(this.cam);
-    this.composer.render();
     this.quality.watch(dt);
+    this.composer.render();
+    this.photo.drawn();
   }
 
   private begin(m: Stage) {
@@ -629,7 +643,7 @@ export class MoonScene {
   }
   /** The photo of Earth is framed through the visor whatever view is chosen. */
   inside(s: Surface): boolean {
-    return this.first || (!s.riding && s.goal?.id === 'earth' && s.intent.kind !== 'walk');
+    return this.first || (!this.photo.on && !s.riding && s.goal?.id === 'earth' && s.intent.kind !== 'walk');
   }
 
   private camera(m: Stage, dt: number, title: boolean, ux: number, uz: number) {

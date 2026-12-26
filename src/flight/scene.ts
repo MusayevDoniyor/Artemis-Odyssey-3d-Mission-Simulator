@@ -12,6 +12,7 @@ import {
   createEarthNightMaterial, createEarthSurfaceScatteringMaterial, createPlanetAtmosphereMaterial,
 } from '../three/planetMaps';
 import { behind, MouseLook } from '../game/look';
+import { PhotoCamera } from '../game/photo';
 import { Quality } from '../game/quality';
 import { settings } from '../game/settings';
 import { roomLight, warm, warmBloom } from '../game/warm';
@@ -118,6 +119,7 @@ export class FlightScene {
   protected disposed = false;
   private size = { w: 0, h: 0 };
   readonly mouse: MouseLook;
+  readonly photo: PhotoCamera;
   protected quality: Quality;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -153,6 +155,12 @@ export class FlightScene {
     canvas.addEventListener('webglcontextlost', this.onLost);
     this.mouse = new MouseLook(canvas);
     this.mouse.onMove = this.onMove;
+    let bolted = false;
+    this.photo = new PhotoCamera(this.cam, canvas, this.mouse, (on) => {
+      if (on) bolted = this.first;
+      this.first = !on && bolted;
+      this.quality.sharpen(on);
+    });
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
   }
 
@@ -204,6 +212,7 @@ export class FlightScene {
 
   dispose() {
     this.disposed = true;
+    this.photo.stop();
     this.mouse.dispose();
     this.canvas.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pagehide', this.release);
@@ -568,8 +577,9 @@ export class FlightScene {
       d.object.removeFromParent();
       return false;
     });
-    this.composer.render(dt);
     this.quality.watch(dt);
+    this.composer.render(dt);
+    this.photo.drawn();
   }
 
   /** Height on the vehicle to look at, distance, yaw and pitch of each shot. Yaw is the side the camera stands on. */
@@ -635,6 +645,11 @@ export class FlightScene {
       this.cam.up.set(1, 0, 1).normalize().applyQuaternion(q);
     }
     this.cam.lookAt(look);
+    this.photo.place(look, () => floor);
+    if (this.spaceCam.fov !== this.cam.fov) {
+      this.spaceCam.fov = this.cam.fov;
+      this.spaceCam.updateProjectionMatrix();
+    }
     this.spaceCam.quaternion.copy(this.cam.quaternion);
     this.spaceCam.position.set(0, (this.cam.position.y + this.focus) * U, 0);
   }

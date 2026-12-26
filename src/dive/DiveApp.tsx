@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { PhotoBar } from '../game/PhotoBar';
 import '../flight/flight.css';
 import '../moon/moon.css';
 import '../dock/dock.css';
@@ -59,7 +60,7 @@ export default function DiveApp({ world }: { world: string | null }) {
       <canvas ref={canvas} className="af-main" aria-label={`A probe at ${GIANTS[id].name}`} />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {engine?.screen === 'title' && <Title engine={engine} id={id} />}
-      {engine?.screen === 'flight' && m && m.step !== 'done' && <Hud engine={engine} m={m} step={m.step} />}
+      {engine?.screen === 'flight' && m && m.step !== 'done' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} m={m} step={m.step} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
     </div>
   );

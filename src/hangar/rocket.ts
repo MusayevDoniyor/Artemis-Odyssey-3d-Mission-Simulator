@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bell, disc, lathe, makePlume, mesh, ring, sections, strut, tube, type Mats, type Plume } from '../flight/craft';
 import type { Fuel, RocketSpec, Stage } from '../sim/rocket/spec';
-import { builtLivery, type Livery } from './livery';
+import { BUILT, type Livery } from './livery';
 import { coat, label, pattern, type Skin } from './paint';
 
 export interface RocketModel {
@@ -339,7 +339,7 @@ function decorate(look: Livery, spec: RocketSpec, stages: Array<ReturnType<typeo
 }
 
 /** Any rocket from its numbers, at true size in metres, engines at y = 0. `crew` is Orion's crew module. */
-export function buildRocket(m: Mats, spec: RocketSpec, crew: THREE.Object3D | null = null, look: Livery = builtLivery(spec.id)): RocketModel {
+export function buildRocket(m: Mats, spec: RocketSpec, crew: THREE.Object3D | null = null, look: Livery = BUILT): RocketModel {
   const root = new THREE.Group();
   const last = spec.stages.length - 1;
   const base = (i: number) => spec.paint[Math.min(i, spec.paint.length - 1)];

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PhotoBar } from '../game/PhotoBar';
 import { useEngine } from '../game/useEngine';
 import { loadSaved } from '../moon/store';
 import '../flight/flight.css';
@@ -42,7 +43,7 @@ export default function DockApp() {
       <canvas ref={canvas} className="af-main" aria-label="Orion and the lander above Earth" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {(!engine || engine.screen === 'title') && <Title engine={engine} />}
-      {engine?.screen === 'flight' && engine.mission.step !== 'done' && <Hud engine={engine} step={engine.mission.step} />}
+      {engine?.screen === 'flight' && engine.mission.step !== 'done' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} step={engine.mission.step} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
       {engine?.curtain && <div className="am-curtain" role="status"><p>{engine.curtain}</p></div>}
     </div>

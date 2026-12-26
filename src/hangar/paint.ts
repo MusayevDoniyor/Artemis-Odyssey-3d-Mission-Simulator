@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { crescent, drawFlag, flagOf, star } from './flags';
+import { drawFlag, flagOf } from './flags';
 import type { Livery } from './livery';
 
 /** Round part of a rocket that can be painted, metres above the origin of `on`. */
@@ -21,6 +21,10 @@ export function coat(p: THREE.MeshStandardMaterial, color: number, finish: Liver
   if (finish !== 'original') Object.assign(p, { matte: { metalness: 0, roughness: 0.95 }, gloss: { metalness: 0.1, roughness: 0.16 }, metal: { metalness: 0.92, roughness: 0.26 } }[finish]);
   return p;
 }
+/** The same materials with the panels and the metal trim repainted. */
+export function repainted<T extends { paint: THREE.MeshStandardMaterial; gold: THREE.MeshStandardMaterial }>(m: T, look: Livery): T {
+  return { ...m, paint: coat(m.paint.clone(), look.body, look.finish), gold: coat(m.gold.clone(), look.nose, 'original') };
+}
 const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 /** Black or white, whichever reads better on a colour. */
 function ink(on: number): string {
@@ -28,6 +32,18 @@ function ink(on: number): string {
   return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.24 ? '#16181b' : '#f4f1ea';
 }
 
+function star(c: Pen, x: number, y: number, r: number) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) c.lineTo(x + Math.sin((i * Math.PI) / 5) * r * (i % 2 ? 0.382 : 1), y - Math.cos((i * Math.PI) / 5) * r * (i % 2 ? 0.382 : 1));
+  c.fill();
+}
+/** Paint that lies on another surface without fighting it for depth. */
+function decal(canvas: HTMLCanvasElement): THREE.MeshStandardMaterial {
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
 /** Curved sheet just outside a round wall. `draw` works in metres, from the top left. */
 function sheet(skin: Skin, gap: number, order: number, y0: number, y1: number, wide: number, at: number[], draw: (c: Pen, w: number, h: number) => void) {
   const h = y1 - y0;
@@ -38,10 +54,7 @@ function sheet(skin: Skin, gap: number, order: number, y0: number, y1: number, w
   const c = canvas.getContext('2d')!;
   c.scale(canvas.width / wide, canvas.height / h);
   draw(c, wide, h);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  const paint = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const paint = decal(canvas);
   const r = skin.r + gap;
   const arc = Math.min(Math.PI * 2, wide / skin.r);
   for (const a of at) {
@@ -59,8 +72,16 @@ function emblem(c: Pen, kind: Livery['emblem'], x: number, y: number, r: number,
   c.scale(r, r);
   c.strokeStyle = c.fillStyle = color;
   c.lineWidth = 0.13;
-  if (kind === 'star') star(c, color, 0, 0.05, 0.95);
-  else if (kind === 'moon') crescent(c, color, 0, 0, 0.85, 0.36, 0, 0.7);
+  if (kind === 'star') star(c, 0, 0.05, 0.95);
+  else if (kind === 'moon') {
+    c.beginPath();
+    c.rect(-2, -2, 4, 4);
+    c.arc(0.36, 0, 0.7, 0, 7);
+    c.clip('evenodd');
+    c.beginPath();
+    c.arc(0, 0, 0.85, 0, 7);
+    c.fill();
+  }
   else if (kind === 'bolt') c.fill(new Path2D('M.2 -1-.6 .15H-.05L-.25 1 .6 -.25H.05z'));
   else if (kind === 'heart') c.fill(new Path2D('M0 .85C-1.6 -.3 -.75 -1.25 0 -.5C.75 -1.25 1.6 -.3 0 .85z'));
   else if (kind === 'planet') {
@@ -116,6 +137,55 @@ function words(c: Pen, text: string, sideways: boolean, x: number, y: number, w:
   c.restore();
 }
 
+/** A flat sign for a machine or a suit: the flag and the words, side by side or one above the other. */
+export function sign(look: Livery, w: number, h: number, ground: number, what: { flag?: boolean; text?: boolean; back?: number } = { flag: true, text: true }): THREE.MeshStandardMaterial | null {
+  const flag = what.flag ? flagOf(look.flag) : undefined;
+  const text = what.text ? look.text.trim() : '';
+  if (!flag && !text) return null;
+  const scale = 512 / Math.max(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const c = canvas.getContext('2d')!;
+  c.scale(scale, scale);
+  if (what.back !== undefined) {
+    c.fillStyle = css(what.back);
+    c.fillRect(0, 0, w, h);
+  }
+  const beside = w / h > 2.4;
+  const [fw0, fh0] = !text ? [w, h] : beside ? [w * 0.36, h] : [w, h * 0.62];
+  let used = 0;
+  if (flag) {
+    const fw = Math.min(fw0, fh0 * flag.ratio);
+    const fh = fw / flag.ratio;
+    drawFlag(c, flag, beside && text ? 0 : (w - fw) / 2, text && !beside ? 0 : (h - fh) / 2, fw, fh);
+    used = beside ? fw + w * 0.04 : fh + h * 0.06;
+  }
+  if (text) {
+    const [x, y, tw, th] = beside ? [used, 0, w - used, h] : [0, used, w, h - used];
+    c.font = `700 100px ${FONT}`;
+    const size = Math.min(th / 0.8, (tw / c.measureText(text).width) * 100);
+    c.fillStyle = look.letters >= 0 ? css(look.letters) : ink(ground);
+    c.textAlign = 'center';
+    c.translate(x + tw / 2, y + th / 2 + size * 0.35);
+    c.scale(size / 100, size / 100);
+    c.fillText(text, 0, 0);
+  }
+  return decal(canvas);
+}
+/** A sign on a flat wall that faces +z, or -z when turned. */
+export function board(look: Livery, w: number, h: number, ground: number, x: number, y: number, z: number): THREE.Mesh[] {
+  const paint = sign(look, w, h, ground);
+  if (!paint) return [];
+  return [1, -1].map((side) => {
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paint);
+    o.position.set(x, y, side * z);
+    if (side < 0) o.rotation.y = Math.PI;
+    o.receiveShadow = true;
+    return o;
+  });
+}
+
 /** Flag, then words, then emblem, from the top down on both given sides. */
 export function label(look: Livery, skin: Skin, at: number[], what: { flag?: boolean; text?: string; emblem?: boolean }, room = 1.7) {
   const flag = what.flag ? flagOf(look.flag) : undefined;
@@ -129,8 +199,8 @@ export function label(look: Livery, skin: Skin, at: number[], what: { flag?: boo
     let y = 0;
     const gap = Math.min(w * 0.18, h * 0.05);
     if (flag) {
-      const fw = Math.min(w, (h * (text || sign ? 0.34 : 0.9) * flag.w) / flag.h);
-      const fh = (fw * flag.h) / flag.w;
+      const fw = Math.min(w, h * (text || sign ? 0.34 : 0.9) * flag.ratio);
+      const fh = fw / flag.ratio;
       const top = text || sign ? 0 : (h - fh) / 2;
       drawFlag(c, flag, (w - fw) / 2, top, fw, fh);
       y = fh + gap;
@@ -168,7 +238,7 @@ export function pattern(look: Livery, skin: Skin, top: boolean) {
       }
     } else if (look.pattern === 'stars') {
       const step = w / 8;
-      for (let y = step / 2, k = 0; y < h; y += step, k++) for (let i = 0; i < 8; i++) star(c, color, (i + (k % 2 ? 0.75 : 0.25)) * step, y, step * 0.2);
+      for (let y = step / 2, k = 0; y < h; y += step, k++) for (let i = 0; i < 8; i++) star(c, (i + (k % 2 ? 0.75 : 0.25)) * step, y, step * 0.2);
     } else {
       const f = flagOf(look.flag);
       if (f) for (let i = 0; i < 2; i++) drawFlag(c, f, (i * w) / 2, 0, w / 2, h);
@@ -182,7 +252,8 @@ export function freeModel(root: THREE.Object3D) {
     if (!(o instanceof THREE.Mesh)) return;
     o.geometry.dispose();
     const m = o.material as THREE.MeshStandardMaterial;
-    if (m.transparent && m.map instanceof THREE.CanvasTexture) {
+    // Drawn for this one model; the graphics card gets it again should another still use it.
+    if (m.map instanceof THREE.CanvasTexture) {
       m.map.dispose();
       m.dispose();
     }

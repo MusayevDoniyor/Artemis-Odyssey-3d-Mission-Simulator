@@ -31,10 +31,11 @@ export function buildRock(): THREE.Group {
 export function buildFlag(steel: THREE.Material, id: string): THREE.Object3D {
   const flag = flagOf(id);
   const c = document.createElement('canvas');
-  const wide = flag ? Math.min(1.6, (0.8 * flag.w) / flag.h) : 1.2;
+  const wide = flag ? Math.min(1.6, 0.8 * flag.ratio) : 1.2;
   c.width = Math.round(wide * 320);
   c.height = 256;
   const g = c.getContext('2d')!;
+  // Under the flag, and alone when there is none.
   g.fillStyle = '#f2f0ea';
   g.fillRect(0, 0, c.width, c.height);
   if (flag) drawFlag(g, flag, 0, 0, c.width, c.height);

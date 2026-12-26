@@ -23,7 +23,7 @@ Fly around the Moon with Artemis II, land near the lunar south pole, drive Perse
 | **Land on the Moon** | Artemis IV: land on Mons Mouton, walk, drill and drive, then fly back to Orion |
 | **Mars** | Ride the heat shield, parachute and rockets down to Jezero, then drill with Perseverance |
 | **Free flight** | Land on the Moon, Mars, Mercury, Venus, Ceres or Pluto, visit the six Apollo landers, or drop a probe into Jupiter, Saturn, Uranus or Neptune |
-| **Hangar** | Paint any rocket with your flag, words, colours and patterns. Build your own and launch it. Take rockets, spacecraft, rovers and a space suit apart |
+| **Hangar** | Paint any rocket, the rovers and the space suit with any of 250 flags, your words and colours. Build your own and launch it. Take rockets, spacecraft, rovers and a space suit apart |
 | **Solar system** | See every planet where it is today and fly to it |
 
 The four missions have two levels. **Cadet** gives the flying to the computer and the decisions to you. **Engineer** gives you the controls.
@@ -66,6 +66,8 @@ Each mission lists its own keys under **Controls**. The most useful ones:
 | Crew rover | `R` full power · `T` race |
 
 **Settings** are on every title page and in the pause window: music, effects, picture quality, frame counter, camera shake, mouse speed and direction, full screen. If the game stutters, choose Low quality.
+
+**Take a photo** in the pause window frees the camera: fly around the scene and save the picture without the panels.
 
 ## What is real
 

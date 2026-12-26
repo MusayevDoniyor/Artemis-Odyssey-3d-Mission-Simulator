@@ -5,10 +5,11 @@ import { getSharedGLTFLoader } from '../flight/loader';
 import { loadApollo } from '../moon/apollo';
 import { buildLander } from '../moon/lander';
 import { buildCrewRover, buildStrider, splitWheels } from '../moon/rovers';
+import { dressSuit, suitMesh } from '../moon/suit';
 import { flatGround } from '../sim/lunar/ground';
 import { CREW_ROVER, parkRover, STRIDER } from '../sim/world/rover';
 import type { RocketSpec, Stage } from '../sim/rocket/spec';
-import type { Livery } from './livery';
+import { loadLivery, type Livery } from './livery';
 import { buildRocket } from './rocket';
 
 /** Metres each piece moves when the model is fully apart: up, away from the middle line, and forward (+x) . */
@@ -225,8 +226,8 @@ const ROVER: Record<string, Info> = {
   mast: { name: 'Camera and antenna', text: 'Mission Control can see and drive the rover from Earth when nobody is aboard.', ask: 'Which part lets Earth drive the rover?', away: { up: 1.5, z: -0.9 } },
   lamps: { name: 'Headlights', text: 'At the south pole the Sun is low and shadows are kilometres long.', away: { x: 1.9, up: -0.1 } },
 };
-export function crewRoverExhibit(m: Mats, suit: THREE.Object3D): Exhibit {
-  const { root, pose } = buildCrewRover(m, suit);
+export function crewRoverExhibit(m: Mats, suit: THREE.Object3D, look: Livery): Exhibit {
+  const { root, pose } = buildCrewRover(m, dressSuit(suit, loadLivery('suit')), look);
   pose(parkRover(flatGround, 0, 0, 0), CREW_ROVER, true, flatGround);
   return { root, parts: gather(root, ROVER) };
 }
@@ -240,8 +241,8 @@ const WALKER: Record<string, Info> = {
   lamps: { name: 'Headlights', text: 'For craters where the Sun never shines.', away: { x: 0.7 } },
   drill: { name: 'Drill', text: 'Slides out under the front edge and takes a sample while the legs hold the robot still.', ask: 'Which part takes a sample?', away: { up: -0.5, x: 0.9 } },
 };
-export function striderExhibit(m: Mats): Exhibit {
-  const { root, pose } = buildStrider(m);
+export function striderExhibit(m: Mats, look: Livery): Exhibit {
+  const { root, pose } = buildStrider(m, look);
   pose(parkRover(flatGround, 0, 0, 0), STRIDER, false, flatGround);
   return { root, parts: gather(root, WALKER), above: true };
 }
@@ -337,12 +338,9 @@ function slice(g: THREE.BufferGeometry, planes: Array<[number, number]>): THREE.
   });
   return out.setIndex(flat.map((_, i) => i));
 }
-/** NASA's suit is one piece, so its triangles are sorted by where they lie. Left and right move apart. */
-export function suitExhibit(source: THREE.Object3D): Exhibit {
-  let found: THREE.Mesh | null = null;
-  source.traverse((o) => { if (o instanceof THREE.Mesh) found ??= o; });
-  const mesh = found! as THREE.Mesh;
-  const g = slice(mesh.geometry, [[1, 0.32], [1, 0.76], [1, 1.08], [1, 1.6], [0, 0.27], [0, -0.27], [2, -0.19]]);
+/** NASA's suit is one piece, so its triangles are sorted by where they lie. Left and right get their own pieces. */
+function cutSuit(whole: THREE.BufferGeometry): Map<string, THREE.BufferGeometry> {
+  const g = slice(whole, [[1, 0.32], [1, 0.76], [1, 1.08], [1, 1.6], [0, 0.27], [0, -0.27], [2, -0.19]]);
   const pos = g.getAttribute('position');
   const index = g.getIndex()!;
   const sorted = new Map<string, number[]>();
@@ -356,9 +354,7 @@ export function suitExhibit(source: THREE.Object3D): Exhibit {
     list.push(...t);
     sorted.set(key, list);
   }
-  const root = new THREE.Group();
-  const both = (mesh.material as THREE.Material).clone();
-  both.side = THREE.DoubleSide;
+  const pieces = new Map<string, THREE.BufferGeometry>();
   for (const [key, list] of sorted) {
     // Bounds are measured from the vertices in use, so each piece gets its own.
     const old = [...new Set(list)];
@@ -369,11 +365,26 @@ export function suitExhibit(source: THREE.Object3D): Exhibit {
       old.forEach((j, k) => { for (let c = 0; c < a.itemSize; c++) out[k * a.itemSize + c] = a.getComponent(j, c); });
       cut.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
     }
-    cut.setIndex(list.map((j) => to.get(j)!));
+    pieces.set(key, cut.setIndex(list.map((j) => to.get(j)!)));
+  }
+  return pieces;
+}
+const cuts = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+export function suitExhibit(source: THREE.Object3D, look: Livery): Exhibit {
+  const dressed = dressSuit(source, look);
+  const mesh = suitMesh(dressed);
+  // Cutting takes most of a second, so it is done once and every new paint uses the same pieces.
+  const pieces = cuts.get(mesh.geometry) ?? cutSuit(mesh.geometry);
+  cuts.set(mesh.geometry, pieces);
+  const root = new THREE.Group();
+  const both = mesh.material as THREE.Material;
+  both.side = THREE.DoubleSide;
+  for (const [key, cut] of pieces) {
     const o = new THREE.Mesh(cut, both);
     o.castShadow = o.receiveShadow = true;
     o.userData.part = key.replace(/[LR]$/, '');
     root.add(o);
+    for (const s of dressed.children.filter((c) => c.userData.on === key)) o.add(s);
   }
   return { root, parts: gather(root, SUIT) };
 }
