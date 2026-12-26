@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MouseLook } from '../game/look';
+import { behind, MouseLook } from '../game/look';
 import { AU_KM, BODIES, bodyOf, MOONS, pathOf, placeOf, type BodyId, type MoonSpec, type Vec } from '../sim/solar/system';
 
 const V = THREE.Vector3;
@@ -54,7 +54,7 @@ export class SolarScene {
   private light = new THREE.PointLight(0xfff3e0, 3.4, 0, 0);
   private glow!: THREE.Sprite;
   private stars!: THREE.Points;
-  private yaw = 0.5;
+  private heading = 0.5 + Math.PI;
   private pitch = 0.62;
   private zoom = 1;
   /** Camera distance and target, both eased. */
@@ -78,11 +78,11 @@ export class SolarScene {
     this.scene.add(this.light, new THREE.AmbientLight(0x8fa6c8, 0.12));
     this.build();
     this.mouse = new MouseLook(canvas);
-    this.mouse.onMove = (x, y) => {
-      this.moved += Math.abs(x) + Math.abs(y);
+    this.mouse.onMove = (right, down) => {
+      this.moved += Math.abs(right) + Math.abs(down);
       this.turning = false;
-      this.yaw -= x * 0.005;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + y * 0.004, -1.5, 1.5);
+      this.heading += right;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + down, -1.5, 1.5);
     };
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('click', this.onClick);
@@ -121,7 +121,7 @@ export class SolarScene {
     this.closer(Math.exp(e.deltaY * 0.0012));
   };
   private onClick = (e: MouseEvent) => {
-    if (this.moved > 6) return;
+    if (this.moved > 0.03) return;
     let best: [number, BodyId | null] = [Infinity, null];
     for (const b of this.balls.values()) {
       const s = this.onScreen(b.at, b.radius);
@@ -330,9 +330,9 @@ export class SolarScene {
     const goal = this.focus ? ball(this.focus).at : new V();
     this.leg = Math.min(1, this.leg + dt / 1.8);
     if (this.turning) {
-      const turn = Math.atan2(-goal.z, -goal.x) + 0.75 - this.yaw;
+      const turn = Math.atan2(goal.z, goal.x) + 0.75 - this.heading;
       const ease = 1 - Math.exp(-dt * 2.4);
-      this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
+      this.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
       this.pitch += (0.3 - this.pitch) * ease;
       if (this.leg === 1 && Math.abs(Math.sin(turn)) < 0.02) this.turning = false;
     }
@@ -343,7 +343,7 @@ export class SolarScene {
     const want = (this.focus ? ball(this.focus).radius * (this.focus === 'saturn' ? 9 : 6) : AU * 30.1 ** (0.45 + 0.55 * this.real) * 2.35) * narrow * this.zoom;
     this.distance = Math.exp(THREE.MathUtils.lerp(Math.log(this.distance), Math.log(want), 1 - Math.exp(-dt * (this.leg < 1 ? 2.6 : 7))));
     const { w, h } = this.size;
-    this.cam.position.set(Math.cos(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.sin(this.yaw) * Math.cos(this.pitch)).multiplyScalar(this.distance);
+    this.cam.position.set(...behind(this.heading, this.pitch)).multiplyScalar(this.distance);
     this.cam.near = this.distance * 0.002;
     this.cam.far = 2e5;
     this.cam.setViewOffset(w, h, (this.room.right - this.room.left) / 2, this.room.bottom / 2, w, h);

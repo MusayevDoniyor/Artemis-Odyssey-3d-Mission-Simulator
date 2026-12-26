@@ -1,4 +1,5 @@
 /** Life on the ground: walking, driving, the places to visit, drilling and storms. Shared by every world. */
+import type { Relic } from './relics';
 import { clamp, DEG } from '../artemis2/constants';
 import { footing, type Ground } from '../lunar/ground';
 import { coreQuality, MARS_LAYERS, MOON_LAYERS, startDrill, stepDrill, type Drill, type Layer } from './drill';
@@ -54,7 +55,7 @@ interface Solid {
   x: number;
   z: number;
   r: number;
-  what: 'ship' | 'rover' | 'crew' | 'rock' | 'post';
+  what: 'ship' | 'relic' | 'rover' | 'crew' | 'rock' | 'post';
   /** Middle of the whole object, when this is only a part of it. */
   mid?: [number, number];
   knock?: () => void;
@@ -88,6 +89,8 @@ export type Intent =
 export const REACH = 3;
 export const ROVER_REACH = 7;
 export const WALK_SPEED = 3.2;
+/** Radius of an old lander with its legs, m. */
+const RELIC_SIZE = 4.4;
 const TURN = 1.5;
 /** Goals done with the rover's tools. The others are done on foot. */
 const BY_ROVER = new Set<GoalId>(['power', 'core', 'soil', 'scan', 'floor', 'clay', 'dunes', 'cache']);
@@ -137,7 +140,7 @@ export class Surface {
   private backing = 0;
 
   /** `keep` is the radius of the parked lander, 0 when there is none. */
-  constructor(readonly place: Place, landed: [number, number], public spec: RoverSpec, readonly keep: number, plan: GoalId[], readonly auto: boolean, private say: (text: string) => void, robot: RoverSpec | null = null) {
+  constructor(readonly place: Place, landed: [number, number], public spec: RoverSpec, readonly keep: number, plan: GoalId[], readonly auto: boolean, private say: (text: string) => void, robot: RoverSpec | null = null, readonly relic: Relic | null = null) {
     this.landed = landed;
     this.manned = spec.crewed;
     this.layers = spec.crewed ? MOON_LAYERS : MARS_LAYERS;
@@ -159,7 +162,7 @@ export class Surface {
       if (!spec.crewed) this.rover.yaw = a;
     }
     const face = this.walker.yaw;
-    const near = (a: number) => Math.min(...[this.rover, this.other?.rover].map((r) => (r ? Math.hypot(x + Math.cos(a) * 17 - r.x, z + Math.sin(a) * 17 - r.z) : Infinity)));
+    const near = (a: number) => Math.min(...[this.rover, this.other?.rover, relic].map((r) => (r ? Math.hypot(x + Math.cos(a) * 17 - r.x, z + Math.sin(a) * 17 - r.z) : Infinity)));
     const side = [0.62, -0.62, 1.3, -1.3].map((d) => face + d).reduce((a, b) => (near(b) > near(a) + 4 ? b : a));
     this.mate = [x + Math.cos(side) * 17, z + Math.sin(side) * 17];
     this.flag = { x: x + Math.cos(side + 0.1) * 19.5, z: z + Math.sin(side + 0.1) * 19.5, down: false };
@@ -194,7 +197,7 @@ export class Surface {
         const px = x + Math.cos(a) * r;
         const pz = z + Math.sin(a) * r;
         const s = this.slope(px, pz);
-        if (s > 13) continue;
+        if (s > 13 || this.atOld(px, pz, RELIC_SIZE + 6)) continue;
         const v = score(px, pz, s);
         if (v > top) {
           top = v;
@@ -369,7 +372,9 @@ export class Surface {
     const [lx, lz] = this.landed;
     const home = this.map.field(lx, lz);
     for (const [from, to, dark] of [[70, 150, false], [120, 260, true], [180, 330, false]] as const) {
-      const at = this.best(from, to, (x, z, s) => (this.finds.some((f) => Math.hypot(f.x - x, f.z - z) < 90) || this.map.cost(home, x, z) > 1600 ? -Infinity : -s * 0.6 + (dark ? 40 * (1 - this.light(x, z)) : 0) + 9 * Math.sin(x * 0.7 + z * 1.3)));
+      const spot = (far: number) => this.best(from, to, (x, z, s) => (this.finds.some((f) => Math.hypot(f.x - x, f.z - z) < 90) || this.atOld(x, z, 25) || this.map.cost(home, x, z) > far ? -Infinity : -s * 0.6 + (dark ? 40 * (1 - this.light(x, z)) : 0) + 9 * Math.sin(x * 0.7 + z * 1.3)));
+      // On rough ground the planner may see no gentle way out. Then any level place will do.
+      const at = spot(1600) ?? spot(Infinity);
       if (at) this.finds.push({ x: at[0], z: at[1], done: false });
     }
   }
@@ -381,6 +386,13 @@ export class Surface {
       if (!find.done && (!top || d < top.d)) top = { find, d };
     }
     return top;
+  }
+  private atOld(x: number, z: number, d: number): boolean {
+    return !!this.relic && Math.hypot(x - this.relic.x, z - this.relic.z) < d;
+  }
+  /** Close enough to an old lander to read its plate, and it has not been looked at yet. */
+  get atRelic(): boolean {
+    return !!this.relic && !this.relic.done && this.atOld(...this.here, RELIC_SIZE + ROVER_REACH - 1);
   }
   get atFind(): boolean {
     return (this.nearest?.d ?? Infinity) < (this.riding ? ROVER_REACH : REACH);
@@ -400,7 +412,7 @@ export class Surface {
           const a = yaw - Math.PI / 2 + (i / 8) * 2 * Math.PI + da;
           const [px, pz] = [cx + Math.cos(a) * wide * r, cz + Math.sin(a) * wide * r];
           const s = this.slope(px, pz);
-          if (s > 13 || this.map.cost(reach, px, pz) > 1500 || Math.hypot(px - this.landed[0], pz - this.landed[1]) < this.keep + 8) continue;
+          if (s > 13 || this.map.cost(reach, px, pz) > 1500 || Math.hypot(px - this.landed[0], pz - this.landed[1]) < this.keep + 8 || this.atOld(px, pz, 14)) continue;
           const v = -s - Math.abs(r - 1) * 12 - Math.abs(da) * 10;
           if (v > top) [top, at] = [v, [px, pz]];
         }
@@ -520,6 +532,7 @@ export class Surface {
   private solids(me: Rover | null): Solid[] {
     const list: Solid[] = [];
     if (this.keep) list.push({ x: this.landed[0], z: this.landed[1], r: this.keep, what: 'ship' });
+    if (this.relic) list.push({ x: this.relic.x, z: this.relic.z, r: RELIC_SIZE, what: 'relic' });
     for (const u of [this, this.other]) {
       if (!u || u.rover === me) continue;
       // A long body counts as two discs.
@@ -573,7 +586,8 @@ export class Surface {
         if (into > 0.6 && this.hush === 0) {
           r.v *= 1 - 1.25 * Math.abs(along);
           this.shock = Math.max(this.shock, clamp(into / 4, 0, 1));
-          this.say(BUMPS[s.what]);
+          // The story of an old lander stays on the screen.
+          if (s.what !== 'relic' || !this.relic!.done) this.say(BUMPS[s.what]);
         } else r.v *= 1 - 0.25 * along ** 4;
         this.hush = 1;
       }
@@ -584,7 +598,7 @@ export class Surface {
     for (const s of this.solids(null)) {
       const [ox, oz] = [w.x - s.x, w.z - s.z];
       const far = Math.hypot(ox, oz);
-      const least = s.r + (s.what === 'ship' ? 0.6 : 0.3);
+      const least = s.r + (s.what === 'ship' || s.what === 'relic' ? 0.6 : 0.3);
       if (far >= least || far === 0 || (s.what === 'rock' && w.hop > 0.5)) continue;
       const [nx, nz] = [ox / far, oz / far];
       w.x = s.x + nx * least;
@@ -682,7 +696,7 @@ export const SAMPLE_TIME = 3.4;
 /** Tasks that need a tool in the ground. */
 const DUG = new Set<GoalId>(['rock', 'floor', 'soil']);
 const BUMPS: Record<Solid['what'], string> = {
-  ship: 'You ran into the ship.', rover: 'You ran into the other vehicle.', crew: 'Careful, that is your crew mate.', rock: 'The rock is harder than the wheel.', post: '',
+  ship: 'You ran into the ship.', relic: 'Careful. This lander has stood here for more than fifty years.', rover: 'You ran into the other vehicle.', crew: 'Careful, that is your crew mate.', rock: 'The rock is harder than the wheel.', post: '',
 };
 const DONE: Record<GoalId, string> = {
   rock: 'Sample bagged. It may be older than any rock on Earth.',

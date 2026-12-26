@@ -11,7 +11,7 @@ import type { LossCause, Mission } from '../sim/artemis2/mission';
 import {
   createEarthNightMaterial, createEarthSurfaceScatteringMaterial, createPlanetAtmosphereMaterial,
 } from '../three/planetMaps';
-import { MouseLook } from '../game/look';
+import { behind, MouseLook } from '../game/look';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { SUN_ANGLE } from './sun';
 import { buildCraft, DECK_HEIGHT, type Craft } from './craft';
@@ -137,6 +137,8 @@ export class FlightScene {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
+    // Sized before the heavy work starts: later the page would have to wait for the graphics card.
+    this.resize(canvas.clientWidth, canvas.clientHeight);
     this.room = roomLight(this.renderer);
     this.local.fog = this.haze;
     this.sun.castShadow = true;
@@ -189,7 +191,8 @@ export class FlightScene {
   }
 
   resize(w: number, h: number) {
-    if (w < 2 || h < 2) return;
+    const width = Math.floor(w * this.renderer.getPixelRatio());
+    if (w < 2 || h < 2 || (w === this.size.w && h === this.size.h && this.canvas.width === width)) return;
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
@@ -229,9 +232,9 @@ export class FlightScene {
   get side(): 1 | -1 {
     return this.cam.position.z >= 0 ? 1 : -1;
   }
-  private onMove = (x: number, y: number) => {
-    this.drag.yaw += x * 0.006;
-    this.drag.pitch = clamp(this.drag.pitch + y * 0.005, -2.8, 2.8);
+  private onMove = (right: number, down: number) => {
+    this.drag.yaw += right;
+    this.drag.pitch = clamp(this.drag.pitch + down, -2.8, 2.8);
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -587,7 +590,7 @@ export class FlightScene {
     this.resize(this.size.w, this.size.h);
   }
 
-  /** Height on the vehicle to look at, distance, yaw and pitch of each shot. */
+  /** Height on the vehicle to look at, distance, yaw and pitch of each shot. Yaw is the side the camera stands on. */
   protected framing(shot: string): [number, number, number, number] {
     return ({
       pad: [45, 215, 1.15, -0.03], boost: [38, 225, 1.25, -0.08], core: [44, 150, 2.35, 0.12], upper: [74, 40, 2.5, 0.22],
@@ -628,7 +631,7 @@ export class FlightScene {
     const lift = shot === 'boost' ? smooth(0, 1400, alt) : 1;
     const goal = this.view.distance * this.zoom * (shot === 'boost' ? 1.17 - 0.17 * lift : 1);
     const d = cut ? goal : THREE.MathUtils.lerp(this.cam.position.length() || goal, goal, k);
-    const dir = vec(Math.cos(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.sin(this.yaw) * Math.cos(this.pitch));
+    const dir = vec(...behind(this.yaw + Math.PI, this.pitch));
     this.cam.position.copy(dir.multiplyScalar(d));
     const floor = -this.focus - DECK_HEIGHT - 9 - alt;
     if (this.cam.position.y < floor) this.cam.position.y = floor;

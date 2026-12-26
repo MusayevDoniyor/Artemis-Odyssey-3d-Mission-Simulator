@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Assist } from '../sim/lunar/mission';
 import { GIANTS, type GiantId } from '../sim/world/giants';
 import { gravityOf, tripFromEarth, WORLDS, type WorldId } from '../sim/world/worlds';
-import { ATLAS } from './content';
+import { ATLAS, type Site } from './content';
+import { Notebook } from './Notebook';
 import type { MoonEngine } from './engine';
 import { Globe } from './globe';
 import { MoonKeys } from './Hud';
@@ -17,7 +18,7 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
   const canvas = useRef<HTMLCanvasElement>(null);
   const globe = useRef<Globe | null>(null);
   const [id, setId] = useState<WorldId>(IDS.find((w) => w === first) ?? 'mars');
-  const [at, setAt] = useState<{ lat: number; lon: number; name: string }>(ATLAS[id].places[0]);
+  const [at, setAt] = useState<Pick<Site, 'lat' | 'lon' | 'name' | 'relic'>>(ATLAS[id].places[0]);
   const [assist, setAssist] = useState<Assist>('cadet');
   const [night, setNight] = useState(false);
   const world = WORLDS[id];
@@ -70,7 +71,7 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
         <p className="af-note">{ATLAS[id].sky}</p>
         <div className="am-places" role="group" aria-label="Known places">
           {ATLAS[id].places.map((p) => (
-            <button key={p.name} aria-pressed={p.name === at.name} onClick={() => setAt(p)}><b>{p.name}</b><span>{p.text}</span></button>
+            <button key={p.name} aria-pressed={p.name === at.name} onClick={() => setAt(p)}><b>{p.name}</b><span>{p.text}{p.relic && engine.saved.notes.includes(p.relic) && '. Seen'}</span></button>
           ))}
         </div>
         <div className="am-pilot" role="group" aria-label="Who lands">
@@ -81,9 +82,10 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
           <button aria-pressed={!night} onClick={() => setNight(false)}>Day</button>
           <button aria-pressed={night} onClick={() => setNight(true)}>Night, with headlights</button>
         </div>
-        <button className="af-go" disabled={!engine.ready} onClick={() => void engine.travel({ world: id, lat: at.lat, lon: at.lon, night }, at.name, assist)}>
+        <button className="af-go" disabled={!engine.ready} onClick={() => void engine.travel({ world: id, lat: at.lat, lon: at.lon, night }, at.name, assist, at.relic)}>
           {engine.ready ? `Go to ${at.name}` : 'Loading the ship…'}
         </button>
+        <Notebook world={id} notes={engine.saved.notes} />
         <details className="af-tools"><summary>Controls</summary><MoonKeys /></details>
         <p className="af-note">Large shapes of the ground are measured from space. Details smaller than a few kilometres are generated. The ship is invented.</p>
       </section>

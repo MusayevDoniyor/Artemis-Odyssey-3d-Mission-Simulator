@@ -1,5 +1,6 @@
 import { buildCanopy, ringsOf, type Cloth } from './parachute';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getSharedGLTFLoader } from './loader';
 
 /**
@@ -113,6 +114,31 @@ export function sections(root: THREE.Object3D): (name: string) => void {
   return (name) => {
     for (; from < root.children.length; from++) root.children[from].userData.part = name;
   };
+}
+/** Joins the still pieces of a model that share a material and a name, so that it is drawn in few calls. Groups are left alone. */
+export function fuse(root: THREE.Object3D): void {
+  const sets = new Map<string, THREE.Mesh[]>();
+  for (const o of root.children) {
+    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material) || o.children.length) continue;
+    const key = `${o.material.uuid} ${o.userData.part ?? ''} ${o.castShadow}`;
+    sets.set(key, [...(sets.get(key) ?? []), o]);
+  }
+  for (const set of sets.values()) {
+    if (set.length < 2) continue;
+    const flat = set.some((o) => !o.geometry.index);
+    const one = mergeGeometries(set.map((o) => {
+      o.updateMatrix();
+      const g = o.geometry.index && flat ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+      return g.applyMatrix4(o.matrix);
+    }));
+    const joined = new THREE.Mesh(one, set[0].material);
+    joined.castShadow = set[0].castShadow;
+    joined.receiveShadow = set[0].receiveShadow;
+    joined.userData.part = set[0].userData.part;
+    root.remove(...set);
+    root.add(joined);
+  }
 }
 /** Tapered tube from y0 to y1. */
 export const tube = (r0: number, r1: number, y0: number, y1: number, m: THREE.Material, seg = SEG) =>
@@ -312,13 +338,35 @@ export function buildServiceModule(m: Mats) {
   const part = sections(g);
   const r = 2.05;
   const [y0, y1] = [76.3, 79.1];
-  g.add(tube(r, r, y0, y1, m.white), disc(r, y0, m.foil, false));
+  g.add(tube(r, r, y0, y1, m.white), disc(r, y0, m.dark, false));
+  // The base: a ring and beams that carry the engine, with wrinkled foil between them.
+  g.add(ring(r - 0.04, y0, m.steel, 0.05), ring(1.02, y0 - 0.03, m.steel, 0.045), lathe([[0.34, y0 - 0.42], [0.62, y0 - 0.14], [1, y0 - 0.02]], m.gold, 24));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const at = (d: number, y: number) => new THREE.Vector3(Math.cos(a) * d, y, Math.sin(a) * d);
+    g.add(strut(at(0.95, y0 - 0.03), at(r - 0.05, y0 - 0.03), 0.04, m.steel));
+    const quilt = mesh(new THREE.SphereGeometry(0.42, 7, 5), m.foil, y0);
+    quilt.scale.set(1, 0.16, 1);
+    const b = a + Math.PI / 8;
+    quilt.position.set(Math.cos(b) * 1.5, y0, Math.sin(b) * 1.5);
+    quilt.rotation.y = i;
+    g.add(quilt);
+  }
   g.add(lathe([[r, y1], [2.5, y1 + 0.35], [2.51, 79.7]], m.white));
   // Radiator panels around the barrel.
   for (let i = 0; i < 6; i++) {
     const p = mesh(new THREE.CylinderGeometry(r + 0.05, r + 0.05, 2, 12, 1, true, (i / 6) * Math.PI * 2 + 0.06, Math.PI / 3 - 0.12), m.paint, 77.8);
     g.add(p);
   }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const seam = mesh(new THREE.BoxGeometry(0.05, 2.3, 0.07), m.steel, 77.75);
+    seam.position.x = Math.sin(a) * (r + 0.03);
+    seam.position.z = Math.cos(a) * (r + 0.03);
+    seam.rotation.y = a + Math.PI / 2;
+    g.add(seam);
+  }
+  g.add(ring(r + 0.04, 76.62, m.steel, 0.025), ring(r + 0.04, 78.9, m.steel, 0.025));
   part('tanks');
   // Main engine (Shuttle OMS-E heritage), auxiliaries and roll thrusters.
   const main = bell(0.55, 0.12, 1.1, m.nozzle);
@@ -337,8 +385,16 @@ export function buildServiceModule(m: Mats) {
     pod.position.z = Math.sin(a) * (r + 0.1);
     pod.rotation.y = -a;
     g.add(pod);
+    for (const [y, side] of [[0.24, 0], [-0.24, 0], [0, 0.32], [0, -0.32]]) {
+      const n = bell(0.075, 0.025, 0.13, m.nozzle);
+      n.position.set(Math.cos(a) * (r + 0.14) - Math.sin(a) * side, 78.6 + y, Math.sin(a) * (r + 0.14) + Math.cos(a) * side);
+      // The open end points away from the pod.
+      n.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(-Math.sin(a) * Math.sign(side), Math.sign(y), Math.cos(a) * Math.sign(side)));
+      g.add(n);
+    }
   }
   part('engines');
+  fuse(g);
   // Four wings, three panels each, about 19 m tip to tip.
   const wings: THREE.Group[] = [];
   for (let i = 0; i < 4; i++) {
@@ -349,7 +405,19 @@ export function buildServiceModule(m: Mats) {
       panel.position.x = 2 + k * 2.15;
       wing.add(panel);
       wing.add(strut(new THREE.Vector3(0.97 + k * 2.15, 0, -0.7), new THREE.Vector3(0.97 + k * 2.15, 0, 0.7), 0.05, m.steel));
+      // Frame and ribs on the back.
+      for (const z of [-0.93, -0.31, 0.31, 0.93]) {
+        const rib = mesh(new THREE.BoxGeometry(2.05, 0.03, 0.035), m.paint);
+        rib.position.set(2 + k * 2.15, -0.04, z);
+        wing.add(rib);
+      }
+      for (const x of [-1, 0, 1]) {
+        const rib = mesh(new THREE.BoxGeometry(0.035, 0.03, 1.88), m.paint);
+        rib.position.set(2 + k * 2.15 + x, -0.04, 0);
+        wing.add(rib);
+      }
     }
+    fuse(wing);
     const holder = new THREE.Group();
     holder.rotation.y = (i / 4) * Math.PI * 2 + Math.PI / 4;
     wing.position.set(r, 76.8, 0);

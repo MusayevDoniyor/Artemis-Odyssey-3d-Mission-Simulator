@@ -22,8 +22,8 @@ Fly around the Moon with Artemis II, land near the lunar south pole, drive Perse
 | **Dock in orbit** | Artemis III: bring Orion to a Moon lander above Earth and join them |
 | **Land on the Moon** | Artemis IV: land on Mons Mouton, walk, drill and drive, then fly back to Orion |
 | **Mars** | Ride the heat shield, parachute and rockets down to Jezero, then drill with Perseverance |
-| **Free flight** | Land on the Moon, Mars, Mercury, Venus, Ceres or Pluto, or drop a probe into Jupiter, Saturn, Uranus or Neptune |
-| **Hangar** | Take rockets, spacecraft, rovers and a space suit apart. Build your own rocket and launch it |
+| **Free flight** | Land on the Moon, Mars, Mercury, Venus, Ceres or Pluto, visit the six Apollo landers, or drop a probe into Jupiter, Saturn, Uranus or Neptune |
+| **Hangar** | Take rockets, spacecraft, an Apollo lander, rovers and a space suit apart. Build your own rocket and launch it |
 | **Solar system** | See every planet where it is today and fly to it |
 
 The four missions have two levels. **Cadet** gives the flying to the computer and the decisions to you. **Engineer** gives you the controls.

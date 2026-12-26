@@ -3,6 +3,7 @@ import { soundSynth } from '../game/audio';
 import { MoonMission, type Assist, type MoonInput, type Site } from '../sim/lunar/mission';
 import type { MoonSnapshot } from '../sim/lunar/mission';
 import { CHUTE_MACH, Expedition, type ExSite, type ExSnapshot } from '../sim/world/expedition';
+import { RELICS, type RelicId } from '../sim/world/relics';
 import { MODES } from '../sim/world/rover';
 import { FLAT } from '../sim/world/descent';
 import { wrap, type Race, type Surface } from '../sim/world/surface';
@@ -55,6 +56,7 @@ export class MoonEngine {
   /** Free flight: name of the place below. */
   place = '';
   readonly scene: MoonScene;
+  private relic: RelicId | undefined;
   private land: LandingSite | null = null;
   private models = false;
   private keys = new Set<string>();
@@ -131,7 +133,7 @@ export class MoonEngine {
     return { ...site, aim: [file.aim[0], file.aim[1]], earth: file.earth! };
   }
   private worldSite(): ExSite {
-    return { ...this.land!.site, world: this.land!.file.world! };
+    return { ...this.land!.site, world: this.land!.file.world!, relic: this.relic };
   }
   /** The title shows the lander, or the rover, standing at the site. */
   private backdrop() {
@@ -157,7 +159,7 @@ export class MoonEngine {
     this.begin(this.mode === 'moon' ? MoonMission.restore(from.state as MoonSnapshot, this.moonSite()) : Expedition.restore(from.state as ExSnapshot, this.worldSite()), from);
   }
   /** Free flight: builds the ground at the chosen place and arrives above it. */
-  async travel(order: SiteOrder, place: string, assist: Assist) {
+  async travel(order: SiteOrder, place: string, assist: Assist, relic?: RelicId) {
     if (this.curtain) return;
     soundSynth.init();
     this.error = null;
@@ -165,7 +167,7 @@ export class MoonEngine {
     this.hidden = Infinity;
     this.notify();
     try {
-      const land = await buildSite(order);
+      const [land] = await Promise.all([buildSite(order), relic && this.scene.loadRelic()]);
       if (this.gone) return;
       this.mission = null;
       this.scene.show(land);
@@ -173,6 +175,7 @@ export class MoonEngine {
       if (this.gone) return;
       this.land = land;
       this.place = place;
+      this.relic = relic;
       const m = new Expedition('free', assist, this.worldSite());
       this.begin(m, { label: 'Orbit', state: m.snapshot() });
     } catch {
@@ -229,7 +232,7 @@ export class MoonEngine {
     const computer = (): Order => ({ label: 'Let the computer land', ready: false, key: 'Space', run: () => m.swapPilot() });
     const settle = (): Order => {
       if (m.pilot !== 'auto') return computer();
-      const steep = m.slopeAt(...m.target) >= FLAT;
+      const steep = m.slopeAt(...m.target) >= FLAT || (m instanceof Expedition && m.crowded(...m.target));
       return steep || m.clearance < SLOW_BELOW ? space('Find a flat spot', steep) : skip(3);
     };
     if (m instanceof MoonMission) {
@@ -284,6 +287,7 @@ export class MoonEngine {
     if (kind === 'right') return go('Set the rover upright');
     if (this.mode === 'free') {
       if (s.atFind) return go('Take the sample');
+      if (s.atRelic) return go(`Look at ${RELICS[s.relic!.id].craft}`);
       if (s.remote) return go('Back to yourself');
       if (!s.manned) return go('Back to the cabin');
       if (s.riding) return go('Get off');
@@ -542,6 +546,11 @@ export class MoonEngine {
       this.lastDone = done;
       soundSynth.playSuccess();
       if (this.mode !== 'free') this.keep(CHECKPOINTS[this.mode].surface, m);
+    }
+    if (m instanceof Expedition && m.found.some((id) => !this.saved.notes.includes(id))) {
+      this.saved = { ...this.saved, notes: [...new Set([...this.saved.notes, ...m.found])] };
+      save(this.mode, this.saved);
+      soundSynth.playSuccess();
     }
     if (m.log.length !== this.lastLog) {
       if (m.log[m.log.length - 1].tone === 'bad') soundSynth.playCautionAlarm();

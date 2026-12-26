@@ -7,6 +7,8 @@ export type Dress = 'ship' | 'capsule' | 'chute' | 'crane';
 
 /** What the scene needs to know about a mission. Every mission that comes down on a world provides it. */
 export interface Stage {
+  /** An old lander that stands at this place. */
+  readonly relic?: { x: number; z: number } | null;
   readonly body: Body;
   readonly site: { ground: Ground };
   readonly vehicle: Vehicle;

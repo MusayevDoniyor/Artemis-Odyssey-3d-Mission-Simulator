@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
+interface Program {
+  /** Zero once its last material is gone. */
+  usedTimes: number;
+  isReady(): boolean;
+  getUniforms(): unknown;
+}
+const pause = () => new Promise((next) => setTimeout(next));
+
 /**
  * Compiles the shaders of a scene in the background, so its first picture does not freeze the page.
  * `target` is where the scene will be drawn: the shaders differ from those that draw straight to the screen.
@@ -11,7 +19,14 @@ export async function warm(renderer: THREE.WebGLRenderer, target: THREE.WebGLRen
   renderer.compile(scene, camera);
   renderer.setRenderTarget(null);
   // compileAsync() would wait for one shader per material, but a shared material can have several.
-  while (renderer.info.programs?.some((p) => !(p as unknown as { isReady(): boolean }).isReady())) await new Promise((next) => setTimeout(next, 20));
+  const programs = [...(renderer.info.programs ?? [])] as unknown as Program[];
+  while (programs.some((p) => p.usedTimes > 0 && !p.isReady())) await pause();
+  // The first use of a shader asks the graphics card about it and waits for everything drawn so far.
+  // Asked now, before anything is drawn and with pauses in between, the answers come at once.
+  for (const p of programs) {
+    if (p.usedTimes > 0) p.getUniforms();
+    await pause();
+  }
 }
 
 /** The same for the glow around bright lights. */

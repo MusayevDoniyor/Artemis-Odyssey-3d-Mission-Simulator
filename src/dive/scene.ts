@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { materials } from '../flight/craft';
-import { MouseLook } from '../game/look';
+import { behind, MouseLook } from '../game/look';
 import { makeGlow } from '../moon/entry';
 import { clamp } from '../sim/artemis2/constants';
 import { heightOf, type Dive, type GiantId } from '../sim/world/giants';
@@ -89,7 +89,7 @@ export class DiveScene {
   private bare = 0;
   private char = 0;
   private cut = 0;
-  private yaw = 1.25;
+  private heading = -1.25;
   private pitch = 0.18;
   private zoom = 1;
   private clock = 0;
@@ -207,9 +207,9 @@ export class DiveScene {
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   };
-  private onMove = (x: number, y: number) => {
-    this.yaw -= x * 0.005;
-    this.pitch = clamp(this.pitch + y * 0.004, -0.8, 1.2);
+  private onMove = (right: number, down: number) => {
+    this.heading += right;
+    this.pitch = clamp(this.pitch + down, -0.8, 1.2);
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -277,7 +277,7 @@ export class DiveScene {
 
     const back = (canopy.visible && this.cut === 0 ? 3.6 + 7.4 * this.open : 3.6) * this.zoom * Math.max(1, (0.9 * this.size.h) / this.size.w);
     const mid = v(0, canopy.visible && this.cut === 0 ? 0.45 + 2.5 * this.open : 0.45, 0);
-    this.cam.position.set(mid.x - Math.cos(this.yaw) * Math.cos(this.pitch) * back, mid.y + Math.sin(this.pitch) * back, mid.z + Math.sin(this.yaw) * Math.cos(this.pitch) * back);
+    this.cam.position.set(...behind(this.heading, this.pitch)).multiplyScalar(back).add(mid);
     this.cam.lookAt(mid);
     // The planet waits ahead, whatever side the player looks from.
     this.far.position.copy(v(0.62, -0.08, -0.8).normalize().multiplyScalar(900));

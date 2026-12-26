@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, makePlume, materials, type Plume } from '../flight/craft';
 import { roomLight, warm, warmBloom } from '../game/warm';
-import { MouseLook } from '../game/look';
+import { behind, MouseLook } from '../game/look';
 import { buildLander } from '../moon/lander';
 import { clamp, EARTH } from '../sim/artemis2/constants';
 import { ALTITUDE, N, type Docking } from '../sim/dock/docking';
@@ -62,6 +62,8 @@ export class DockScene {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.7);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // Sized before the heavy work starts: later the page would have to wait for the graphics card.
+    this.resize(canvas.clientWidth, canvas.clientHeight);
     this.room = roomLight(this.renderer);
     this.near.environmentIntensity = 0.22;
     this.buildSpace();
@@ -160,7 +162,8 @@ export class DockScene {
   }
 
   resize(w: number, h: number) {
-    if (w < 2 || h < 2) return;
+    const width = Math.floor(w * this.renderer.getPixelRatio());
+    if (w < 2 || h < 2 || (w === this.size.w && h === this.size.h && this.canvas.width === width)) return;
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
@@ -189,9 +192,9 @@ export class DockScene {
     this.renderer.forceContextLoss();
   };
 
-  private onMove = (x: number, y: number) => {
-    this.yaw = clamp(this.yaw + x * 0.005, -2.4, 1.1);
-    this.pitch = clamp(this.pitch + y * 0.004, -0.7, 1.2);
+  private onMove = (right: number, down: number) => {
+    this.yaw = clamp(this.yaw + right, -2.4, 1.1);
+    this.pitch = clamp(this.pitch + down, -0.7, 1.2);
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -220,7 +223,7 @@ export class DockScene {
       const yaw = title ? 1.05 : clamp(1 - 0.7 * clamp((m.gap - 15) / 45, 0, 1) + this.yaw, -1.4, 1.4);
       const pitch = title ? 0.24 : this.pitch;
       const mid = new THREE.Vector3(title ? 2 : p.x - 3 + Math.min(m.gap * 0.5, 12), p.y * 0.7, p.z * 0.7);
-      this.cam.position.set(mid.x - 6 - Math.cos(yaw) * Math.cos(pitch) * back, mid.y + Math.sin(pitch) * back + 1, mid.z - Math.sin(yaw) * Math.cos(pitch) * back);
+      this.cam.position.set(...behind(yaw, pitch)).multiplyScalar(back).add(mid).add(new THREE.Vector3(-6, 1, 0));
       this.cam.lookAt(mid);
     }
     const { w, h } = this.size;

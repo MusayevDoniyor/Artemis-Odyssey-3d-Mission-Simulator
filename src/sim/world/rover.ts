@@ -131,7 +131,8 @@ export function drive(r: Rover, spec: RoverSpec, ground: Ground, g: number, go: 
     const load = Math.abs(pull) / Math.max(hold, 1e-3);
     r.slip += (clamp(go === 0 ? 0 : load * load * 0.7 + (Math.abs(push) > hold ? 0.25 : 0), 0, 1) - r.slip) * Math.min(1, 4 * h);
   }
-  r.steer += (turn * MAX_STEER - r.steer) * Math.min(1, 5 * h);
+  // Backing up, the wheels turn the other way, so that right still turns the rover and the view behind it to the right.
+  r.steer += (turn * MAX_STEER * (r.v < 0 ? -1 : 1) - r.steer) * Math.min(1, 5 * h);
 
   let way = r.yaw;
   if (r.mode === 'crab') way += r.steer * 1.6;

@@ -4,7 +4,7 @@ import '../flight/flight.css';
 import { loadCrewModule, materials, type Mats } from '../flight/craft';
 import { getSharedGLTFLoader } from '../flight/loader';
 import { build, deltaV, ENGINES, heightOf, liftoffMass, LOADS, PAINTS, ROCKETS, TANKS, thrustToWeight, UPPER_TANKS, UPPERS, type Design, type RocketSpec } from '../sim/rocket/spec';
-import { crewRoverExhibit, landerExhibit, orionExhibit, perseveranceExhibit, probeExhibit, rocketExhibit, striderExhibit, suitExhibit, type Exhibit } from './exhibits';
+import { apolloExhibit, crewRoverExhibit, landerExhibit, orionExhibit, perseveranceExhibit, probeExhibit, rocketExhibit, striderExhibit, suitExhibit, type Exhibit } from './exhibits';
 import { HangarScene } from './scene';
 import { loadDesign, saveDesign } from './store';
 import './hangar.css';
@@ -28,6 +28,7 @@ const ITEMS: Item[] = [
   ...ROCKETS.map((r): Item => ({ id: r.id, name: r.name, about: r.about, group: 'Rockets', spec: r, make: (k) => rocketExhibit(k.m, r, k.crew) })),
   { id: 'orion', name: 'Orion', about: 'Carries four people to the Moon and back.', group: 'Spacecraft', make: (k) => orionExhibit(k.m), play: ['Fly Orion', '/'] },
   { id: 'lander', name: 'Moon lander', about: 'Sixteen metres tall. Drawn after the published size and layout of Blue Moon Mark 2.', group: 'Spacecraft', make: (k) => landerExhibit(k.m), play: ['Land it', '?mission=moon'] },
+  { id: 'apollo', name: 'Apollo lander', about: 'It put twelve people on the Moon between 1969 and 1972. Model by NASA.', group: 'Spacecraft', make: () => apolloExhibit(), play: ['Visit Eagle', '?mission=free&world=moon'] },
   { id: 'probe', name: 'Galileo probe', about: 'The only machine that has been inside Jupiter, in 1995. Built here after NASA’s drawing and photos.', group: 'Spacecraft', make: (k) => probeExhibit(k.m), play: ['Drop it', '?mission=dive'] },
   { id: 'rover', name: 'Crew rover', about: 'An open car for two, drawn after the plans for the Lunar Terrain Vehicle.', group: 'Rovers', make: (k) => crewRoverExhibit(k.m, k.suit), play: ['Drive it', '?mission=moon'] },
   { id: 'robot', name: 'Walking robot', about: 'It rolls, and where wheels fail it walks. Drawn here after ATHLETE, a robot NASA tested on Earth.', group: 'Rovers', make: (k) => striderExhibit(k.m), play: ['Drive it', '?mission=free'] },

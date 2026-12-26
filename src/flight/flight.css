@@ -104,7 +104,7 @@
 .af-warps button, .af-sys button { font-size: 13px; }
 .af-rate { font: 700 14px 'JetBrains Mono', monospace; color: var(--signal); min-width: 13ch; }
 .af-sys { border-left: 1px solid var(--rule); padding-left: 12px; }
-.af-log { position: absolute; z-index: 3; top: 84px; left: 50%; transform: translateX(-50%); background: var(--plate); padding: 6px 14px !important; white-space: nowrap; }
+.af-log { position: absolute; z-index: 3; top: 84px; left: 50%; transform: translateX(-50%); background: var(--plate); padding: 6px 14px !important; width: max-content; max-width: min(620px, calc(100vw - 720px)); text-align: center; text-wrap: balance; }
 .af-log.bad { background: var(--signal); color: #000; font-weight: 700; }
 
 .af-panel { position: absolute; z-index: 3; background: var(--plate); }

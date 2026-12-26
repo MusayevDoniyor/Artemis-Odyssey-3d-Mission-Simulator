@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { bell, mesh, ring, sections, strut, type Mats } from '../flight/craft';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { fuse, lathe, mesh, ring, sections, strut, type Mats } from '../flight/craft';
 import type { Ground } from '../sim/lunar/ground';
 import { CREW_ROVER, STRIDER, type Rover, type RoverSpec } from '../sim/world/rover';
 import { buildConsole } from './console';
@@ -30,8 +31,8 @@ function heading(r: Rover, x: number, z: number): number {
   return r.mode === 'crab' ? -r.steer * 1.6 : -r.steer * Math.sign(x);
 }
 /** A rod of any length between two points that move. */
-function limb(r: number, m: THREE.Material): { rod: THREE.Mesh; set: (a: THREE.Vector3, b: THREE.Vector3) => void } {
-  const rod = mesh(new THREE.CylinderGeometry(r, r, 1, 12), m);
+function limb(r: number, m: THREE.Material, shape: THREE.BufferGeometry = new THREE.CylinderGeometry(r, r, 1, 12)): { rod: THREE.Mesh; set: (a: THREE.Vector3, b: THREE.Vector3) => void } {
+  const rod = mesh(shape, m);
   const d = v(0, 0, 0);
   return {
     rod,
@@ -56,29 +57,65 @@ function lamps(at: THREE.Vector3[], size: number, shell: THREE.Material): { part
   });
   return { parts, light: (on) => { if (on) glass.color.setRGB(7, 7.3, 7.8); else glass.color.setRGB(0.2, 0.22, 0.25); } };
 }
-/** Metal wheel with cleats and curved spokes, rolling about z. */
+/** A bent pipe through some points. */
+const pipe = (points: THREE.Vector3[], r: number, m: THREE.Material) =>
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.12), points.length * 10, r, 10), m);
+/** Coil spring of height 1 around y. */
+const coil = (r: number, wire: number, turns: number) =>
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: turns * 10 + 1 }, (_, i) => v(Math.cos(i * 0.2 * Math.PI) * r, i / (turns * 10) - 0.5, Math.sin(i * 0.2 * Math.PI) * r))), turns * 20, wire, 6);
+/** Metal wheel with chevron cleats, sprung spokes and a motor in the hub, rolling about z. */
 function wheelOf(radius: number, wide: number, m: Mats): THREE.Group {
   const spin = new THREE.Group();
-  spin.add(mesh(new THREE.CylinderGeometry(radius, radius, wide, 40, 1, true).rotateX(Math.PI / 2), m.nozzle));
+  spin.add(mesh(new THREE.CylinderGeometry(radius * 0.97, radius * 0.97, wide, 48, 1, true).rotateX(Math.PI / 2), m.nozzle));
   for (const side of [-1, 1]) {
-    const edge = ring(radius * 0.98, 0, m.steel, 0.018);
-    edge.rotation.x = 0;
-    edge.position.z = (side * wide) / 2;
-    spin.add(edge);
+    for (const [r, thick, z] of [[0.97, 0.018, 0.5], [0.42, 0.014, 0.36]]) {
+      const edge = ring(radius * r, 0, m.steel, thick);
+      edge.rotation.x = 0;
+      edge.position.z = side * wide * z;
+      spin.add(edge);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = ((i + (side > 0 ? 0.5 : 0)) / 24) * Math.PI * 2;
+      const cleat = mesh(new THREE.BoxGeometry(0.022, 0.05, wide * 0.52).rotateY(side * 0.38), m.steel);
+      cleat.position.set(Math.cos(a) * radius * 0.985, Math.sin(a) * radius * 0.985, side * wide * 0.25);
+      cleat.rotation.z = a - Math.PI / 2;
+      spin.add(cleat);
+      if (i % 2) continue;
+      const at = (k: number, r: number) => v(Math.cos(a + k) * radius * r, Math.sin(a + k) * radius * r, side * wide * 0.36);
+      spin.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(0, 0.42), at(0.3, 0.62), at(0.34, 0.8), at(0.1, 0.96)]), 10, 0.011, 5), m.steel));
+    }
   }
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    const cleat = mesh(new THREE.BoxGeometry(0.03, 0.05, wide), m.steel);
-    cleat.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
-    cleat.rotation.z = a + Math.PI / 2;
-    spin.add(cleat);
-    if (i % 2) spin.add(strut(v(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0), v(Math.cos(a + 0.4) * radius, Math.sin(a + 0.4) * radius, 0), 0.012, m.steel));
+  spin.add(mesh(new THREE.CylinderGeometry(radius * 0.4, radius * 0.4, wide * 0.7, 28).rotateX(Math.PI / 2), m.dark));
+  spin.add(mesh(new THREE.CylinderGeometry(radius * 0.24, radius * 0.27, wide * 0.94, 24).rotateX(Math.PI / 2), m.gold));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    for (const side of [-1, 1]) {
+      const bolt = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6).rotateX(Math.PI / 2), m.steel);
+      bolt.position.set(Math.cos(a) * radius * 0.33, Math.sin(a) * radius * 0.33, side * wide * 0.355);
+      spin.add(bolt);
+    }
   }
-  spin.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, wide * 0.95, 16).rotateX(Math.PI / 2), m.gold));
+  fuse(spin);
   return spin;
 }
+/** Mudguard over a wheel; it turns with the wheel's heading but does not roll. */
+function guard(radius: number, wide: number, m: Mats): THREE.Group {
+  const g = new THREE.Group();
+  const [from, to] = [0.32, Math.PI - 0.32];
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, radius + 0.105, from, to, false);
+  shape.absarc(0, 0, radius + 0.085, to, from, true);
+  g.add(mesh(new THREE.ExtrudeGeometry(shape, { depth: wide + 0.08, bevelEnabled: false, curveSegments: 28 }).translate(0, 0, -wide / 2 - 0.04), m.paint));
+  // Stays on both sides hold it to the axle.
+  for (const side of [-1, 1]) for (const a of [0.9, Math.PI - 0.9]) {
+    g.add(strut(v(0, 0, side * (wide / 2 + 0.03)), v(Math.cos(a) * (radius + 0.09), Math.sin(a) * (radius + 0.09), side * (wide / 2 + 0.03)), 0.011, m.steel));
+  }
+  fuse(g);
+  return g;
+}
 const boxes = (into: THREE.Object3D) => (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
-  const o = mesh(new THREE.BoxGeometry(w, h, d), mat, y);
+  // Soft edges catch the light; sharp ones look like cardboard.
+  const o = mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(0.035, Math.min(w, h, d) * 0.3)), mat, y);
   o.position.x = x;
   o.position.z = z;
   into.add(o);
@@ -97,13 +134,41 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
   const part = sections(body);
   const { wheelbase, track, wheel } = CREW_ROVER;
   const box = boxes(body);
-  box(0, 0.78, 0, 3, 0.16, 1.5, m.dark);
-  box(0.05, 0.89, 0, 2.7, 0.06, 1.36, m.steel);
+  // Two long pipes with cross pieces carry a thin ribbed floor.
+  for (const z of [-0.6, 0.6]) body.add(pipe([v(-1.68, 0.86, z * 0.9), v(-1.6, 0.74, z), v(0, 0.7, z), v(1.62, 0.74, z), v(1.74, 0.88, z * 0.85)], 0.05, m.paint));
+  for (const x of [-1.55, -1.05, -0.5, 0.05, 0.6, 1.1, 1.55]) body.add(strut(v(x, 0.72, -0.6), v(x, 0.72, 0.6), 0.035, m.paint));
+  for (const s of [-1, 1]) body.add(strut(v(-0.5, 0.71, -0.58 * s), v(0.6, 0.71, 0.58 * s), 0.024, m.steel));
+  box(0.02, 0.82, 0, 3.05, 0.05, 1.28, m.dark);
+  for (let i = 0; i < 9; i++) box(0.02, 0.86, -0.56 + i * 0.14, 2.96, 0.03, 0.09, m.steel);
+  body.add(pipe([v(1.68, 0.7, -0.5), v(1.82, 0.74, -0.42), v(1.82, 0.74, 0.42), v(1.68, 0.7, 0.5)], 0.03, m.dark));
+  // Towers for the springs.
+  for (const x of [-1.08, 1.08]) for (const z of [-0.57, 0.57]) box(x, 1.0, z, 0.14, 0.32, 0.09, m.dark);
   part('frame');
-  // Battery and drill on the front half.
-  box(0.95, 1.12, -0.32, 0.75, 0.42, 0.6, m.paint);
-  box(0.95, 1.12, 0.36, 0.75, 0.42, 0.6, m.foil);
+  // Batteries under white covers, with cooling fins on top that face the cold sky.
+  for (const z of [-0.25, 0.25]) {
+    box(0.95, 1.06, z, 0.78, 0.34, 0.47, m.paint);
+    box(0.95, 1.245, z, 0.7, 0.03, 0.4, m.dark);
+    for (let i = 0; i < 9; i++) box(0.65 + i * 0.075, 1.285, z, 0.014, 0.07, 0.38, m.steel);
+    for (const x of [0.72, 1.18]) box(x, 1.06, z, 0.05, 0.355, 0.485, m.dark);
+  }
+  body.add(pipe([v(0.58, 1.05, -0.2), v(0.4, 0.95, -0.12), v(0, 0.9, -0.08), v(-0.42, 0.95, -0.04)], 0.018, m.dark));
+  body.add(pipe([v(1.3, 1.12, 0.4), v(1.4, 1.2, 0.46), v(1.43, 1.5, 0.5), v(1.43, 1.85, 0.52)], 0.015, m.dark));
   part('battery');
+  // Boxes for rocks on one side, hand tools on the other.
+  for (const x of [-0.02, 0.33]) {
+    box(x, 1.02, -0.42, 0.3, 0.26, 0.36, m.foil);
+    box(x, 1.165, -0.42, 0.31, 0.03, 0.37, m.paint);
+    box(x, 1.04, -0.23, 0.06, 0.05, 0.02, m.gold);
+  }
+  for (const x of [-0.12, 0.46]) body.add(strut(v(x, 0.88, 0.52), v(x, 1.2, 0.52), 0.016, m.gold));
+  body.add(strut(v(-0.12, 1.2, 0.52), v(0.46, 1.2, 0.52), 0.016, m.gold));
+  for (const [i, x] of [-0.02, 0.17, 0.36].entries()) {
+    body.add(strut(v(x, 0.9, 0.44), v(x, 1.42, 0.55), 0.012, m.steel), strut(v(x, 1.4, 0.546), v(x, 1.5, 0.567), 0.02, m.dark));
+    if (i === 0) box(x, 0.94, 0.45, 0.1, 0.12, 0.05, m.steel);
+    if (i === 1) body.add(strut(v(x - 0.05, 0.93, 0.45), v(x + 0.05, 0.93, 0.45), 0.024, m.steel));
+    if (i === 2) for (const s of [-0.03, 0.03]) body.add(strut(v(x, 1.0, 0.46), v(x + s, 0.89, 0.44), 0.008, m.steel));
+  }
+  part('tools');
   box(1.42, 1.25, 0.62, 0.16, 1.5, 0.2, m.steel);
   // The motor slides down the mast and pushes the screw into the ground.
   const drill = new THREE.Group();
@@ -117,11 +182,15 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
   body.add(drill);
   part('drill');
   // Standing deck with rail, console and steering handle.
-  box(-1.2, 0.7, 0, 0.85, 0.08, 1.3, m.steel);
+  box(-1.2, 0.7, 0, 0.85, 0.08, 1.2, m.steel);
   for (const z of [-0.6, 0.6]) {
-    body.add(strut(v(-0.75, 0.75, z), v(-0.8, 1.95, z), 0.03, m.gold), strut(v(-0.8, 1.95, z), v(-1.6, 1.8, z), 0.03, m.gold), strut(v(-1.6, 1.8, z), v(-1.6, 0.75, z), 0.03, m.gold));
+    body.add(pipe([v(-0.75, 0.75, z), v(-0.76, 1.6, z), v(-0.86, 1.93, z), v(-1.5, 1.82, z), v(-1.6, 1.6, z), v(-1.6, 0.75, z)], 0.028, m.gold));
+    body.add(pipe([v(-0.76, 1.32, z), v(-1.6, 1.32, z)], 0.018, m.gold));
+    // Fabric keeps dust off the driver's legs.
+    box(-1.18, 1.05, z, 0.78, 0.46, 0.018, m.paint);
   }
-  body.add(strut(v(-0.8, 1.95, -0.6), v(-0.8, 1.95, 0.6), 0.03, m.gold), strut(v(-0.45, 0.9, 0), v(-0.3, 2.14, 0), 0.05, m.steel));
+  body.add(strut(v(-0.82, 1.92, -0.6), v(-0.82, 1.92, 0.6), 0.028, m.gold), strut(v(-0.45, 0.9, 0), v(-0.3, 2.14, 0), 0.045, m.steel));
+  body.add(strut(v(-0.62, 0.9, 0.2), v(-0.37, 1.55, 0), 0.02, m.steel), strut(v(-0.62, 0.9, -0.2), v(-0.37, 1.55, 0), 0.02, m.steel));
   const dash = buildConsole(m);
   dash.root.position.set(-0.3, 2.2, 0);
   dash.root.scale.setScalar(0.82);
@@ -134,7 +203,7 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
   // Mast with camera and dish, behind the driver so that the view ahead stays free.
   body.add(strut(v(-1.6, 0.75, -0.62), v(-1.6, 2.75, -0.62), 0.035, m.steel));
   box(-1.6, 2.8, -0.62, 0.2, 0.16, 0.36, m.paint);
-  const dish = bell(0.32, 0.03, 0.14, m.paint);
+  const dish = lathe([[0, 0], [0.18, 0.03], [0.34, 0.12], [0.34, 0.135], [0.18, 0.05], [0, 0.02]], m.paint, 36);
   dish.position.set(-1.8, 3.11, -0.62);
   dish.rotation.z = 2.5;
   body.add(dish);
@@ -147,8 +216,9 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
   const wheels = [1, -1].flatMap((x) => [1, -1].map((z) => {
     const hub = new THREE.Group();
     const spin = wheelOf(wheel, 0.36, m);
-    hub.add(spin);
-    const arms = [limb(0.05, m.paint), limb(0.035, m.steel)];
+    hub.add(spin, guard(wheel, 0.36, m));
+    // Two arms and a spring hold every wheel by itself.
+    const arms = [limb(0.032, m.steel), limb(0.032, m.steel), limb(0.026, m.paint), limb(0.03, m.dark), limb(0, m.gold, coil(0.052, 0.011, 8))];
     const all = [hub, ...arms.map((a) => a.rod)];
     for (const o of all) o.userData.part = 'wheels';
     root.add(...all);
@@ -159,6 +229,7 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
   rider.rotation.y = Math.PI / 2;
   body.add(rider);
   part('driver');
+  fuse(body);
   let sunk = 0;
   return {
     root,
@@ -180,9 +251,16 @@ export function buildCrewRover(m: Mats, suit: THREE.Object3D): RoverModel {
         w.hub.position.set(w.x + beat * 0.12 * Math.sign(r.v), wheel + beat * 0.2, w.z);
         w.hub.rotation.y = heading(r, w.x, w.z);
         w.spin.rotation.z = -r.rolled[w.z > 0 ? 1 : 0];
-        const end = v(w.hub.position.x, w.hub.position.y, w.z * 0.82);
-        w.arms[0].set(end, v(w.x * 0.45, 0.76 + r.lift, w.z * 0.6));
-        w.arms[1].set(end, v(w.x * 0.95, 0.84 + r.lift, w.z * 0.62));
+        const side = Math.sign(w.z);
+        const [fore, y] = [Math.sign(w.x), w.hub.position.y];
+        const end = v(w.hub.position.x, y - 0.05, side * 0.96);
+        w.arms[0].set(end, v(w.x - 0.3, 0.7 + r.lift, side * 0.6));
+        w.arms[1].set(end, v(w.x + 0.25, 0.7 + r.lift, side * 0.6));
+        w.arms[2].set(v(w.hub.position.x, y + 0.12, side * 0.96), v(w.x, 0.84 + r.lift, side * 0.62));
+        const foot = v(w.hub.position.x - fore * 0.05, y, side * 0.9);
+        const head = v(fore * 1.08, 1.12 + r.lift, side * 0.6);
+        w.arms[3].set(foot, head);
+        w.arms[4].set(foot.lerp(head, 0.25), head);
       });
     },
   };
@@ -198,9 +276,23 @@ export function buildStrider(m: Mats): RoverModel {
   root.add(body);
   const part = sections(body);
   const box = boxes(body);
-  body.add(mesh(new THREE.CylinderGeometry(0.86, 0.8, 0.2, 6), m.paint), mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.14, 6), m.foil, -0.16), ring(0.8, 0.13, m.gold, 0.022));
+  body.add(mesh(new THREE.CylinderGeometry(0.86, 0.8, 0.2, 6), m.paint), mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.14, 6), m.foil, -0.16));
+  body.add(mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.02, 6), m.dark, 0.11));
+  for (let i = 0; i < 6; i++) {
+    // A low rail around the load, and a motor housing where each leg begins.
+    const [a, b] = [i, i + 1].map((k) => v(Math.sin((k * Math.PI) / 3) * 0.8, 0.2, Math.cos((k * Math.PI) / 3) * 0.8));
+    body.add(strut(a, b, 0.016, m.gold), strut(a.clone().setY(0.08), a, 0.014, m.gold));
+    const out = ((i * 60 + 30) * Math.PI) / 180;
+    const hip = mesh(new RoundedBoxGeometry(0.22, 0.24, 0.3, 2, 0.03), m.dark);
+    hip.position.set(Math.cos(out) * 0.74, 0, Math.sin(out) * 0.74);
+    hip.rotation.y = -out;
+    body.add(hip);
+  }
   part('deck');
-  box(-0.12, 0.27, 0, 0.62, 0.32, 0.72, m.foil);
+  box(-0.12, 0.27, 0, 0.62, 0.3, 0.72, m.paint);
+  for (const z of [-0.24, 0, 0.24]) box(-0.12, 0.27, z, 0.64, 0.31, 0.03, m.dark);
+  for (let i = 0; i < 7; i++) box(-0.445, 0.27, -0.27 + i * 0.09, 0.05, 0.22, 0.012, m.steel);
+  body.add(pipe([v(0.18, 0.2, 0.15), v(0.3, 0.16, 0.12), v(0.38, 0.3, 0.05), v(0.38, 0.8, 0.03)], 0.012, m.dark));
   box(-0.12, 0.45, 0, 0.7, 0.03, 0.8, m.cells);
   part('battery');
   body.add(strut(v(0.42, 0.1, 0), v(0.42, 0.95, 0), 0.04, m.steel));
@@ -227,6 +319,7 @@ export function buildStrider(m: Mats): RoverModel {
   bit.position.set(0.95, 0.12, 0);
   body.add(bit);
   part('drill');
+  fuse(body);
   let sunk = 0;
   const THIGH = 0.82;
   const SHIN = 0.84;
@@ -234,10 +327,19 @@ export function buildStrider(m: Mats): RoverModel {
   const legs = Array.from({ length: 6 }, (_, i) => {
     const a = ((i * 60 + 30) * Math.PI) / 180;
     const out = v(Math.cos(a), 0, Math.sin(a));
-    const joint = mesh(new THREE.SphereGeometry(0.12, 20, 14), m.steel);
-    const knee = mesh(new THREE.SphereGeometry(0.1, 20, 14), m.gold);
-    const thigh = limb(0.07, m.paint);
-    const shin = limb(0.055, m.paint);
+    // Round motors with their axle across the leg, and arms that are thick at the motor and slim at the far end.
+    const motor = (r: number, wide: number) => {
+      const g = new THREE.Group();
+      const turn = (o: THREE.Mesh) => { o.rotation.set(Math.PI / 2, 0, 0); return o; };
+      g.add(turn(mesh(new THREE.CylinderGeometry(r, r, wide, 28), m.steel)), turn(mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.72, wide + 0.05, 28), m.gold)), turn(mesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, wide * 0.4, 28), m.dark)));
+      g.rotation.y = -a;
+      fuse(g);
+      return g;
+    };
+    const joint = motor(0.12, 0.2);
+    const knee = motor(0.1, 0.18);
+    const thigh = limb(0, m.paint, new THREE.CylinderGeometry(0.058, 0.082, 1, 16));
+    const shin = limb(0, m.paint, new THREE.CylinderGeometry(0.044, 0.068, 1, 16));
     const piston = limb(0.028, m.steel);
     const hub = new THREE.Group();
     const spin = wheelOf(STRIDER.wheel, 0.2, m);
@@ -301,8 +403,23 @@ export function buildStrider(m: Mats): RoverModel {
   };
 }
 
-/** Cuts a mesh that holds all six wheels into one group per wheel, turning about its own middle. */
-function splitWheels(all: THREE.Mesh): Array<{ hub: THREE.Group; x: number; z: number }> {
+/** A new shape from some corners of another one, moved into other axes. */
+function pick(from: THREE.BufferGeometry, corners: number[], move: THREE.Matrix4): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(from.attributes)) {
+    const to = new Float32Array(corners.length * a.itemSize);
+    corners.forEach((i, k) => { for (let c = 0; c < a.itemSize; c++) to[k * a.itemSize + c] = a.getComponent(i, c); });
+    g.setAttribute(name, new THREE.BufferAttribute(to, a.itemSize));
+  }
+  return g.applyMatrix4(move);
+}
+/**
+ * Gives every wheel of NASA's Perseverance a group of its own, turning about its axle. In the file the hubs are
+ * one mesh, and the tyres are part of the body.
+ */
+export function splitWheels(model: THREE.Object3D): Array<{ hub: THREE.Group; x: number; z: number }> {
+  model.updateMatrixWorld(true);
+  const all = model.getObjectByName('Wheels_objs') as THREE.Mesh;
   const flat = all.geometry.index ? all.geometry.toNonIndexed() : all.geometry;
   const p = flat.getAttribute('position');
   const lists = Array.from({ length: 6 }, () => [] as number[]);
@@ -311,22 +428,46 @@ function splitWheels(all: THREE.Mesh): Array<{ hub: THREE.Group; x: number; z: n
     const z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
     lists[(x > 0 ? 3 : 0) + (z > 0.45 ? 2 : z < -0.45 ? 0 : 1)].push(i, i + 1, i + 2);
   }
+  const add = (hub: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[]) => {
+    const piece = new THREE.Mesh(g, m);
+    piece.castShadow = piece.receiveShadow = true;
+    hub.add(piece);
+  };
   const wheels = lists.map((list) => {
-    const g = new THREE.BufferGeometry();
-    for (const [name, a] of Object.entries(flat.attributes)) {
-      const to = new Float32Array(list.length * a.itemSize);
-      list.forEach((from, k) => { for (let c = 0; c < a.itemSize; c++) to[k * a.itemSize + c] = a.getComponent(from, c); });
-      g.setAttribute(name, new THREE.BufferAttribute(to, a.itemSize));
-    }
+    const g = pick(flat, list, new THREE.Matrix4());
     g.computeBoundingBox();
     const mid = g.boundingBox!.getCenter(v(0, 0, 0));
-    g.translate(-mid.x, -mid.y, -mid.z);
-    const wheel = new THREE.Mesh(g, all.material);
-    wheel.castShadow = wheel.receiveShadow = true;
     const hub = new THREE.Group();
+    const spin = new THREE.Group();
     hub.position.copy(mid);
-    hub.add(wheel);
-    return { hub, x: mid.x, z: mid.z };
+    hub.add(spin);
+    add(spin, g.translate(-mid.x, -mid.y, -mid.z), all.material);
+    return { hub, spin, mid, x: mid.x, z: mid.z };
+  });
+  model.getObjectByName('Body')!.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.geometry.index) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    const move = all.matrixWorld.clone().invert().multiply(o.matrixWorld);
+    const at = g.getAttribute('position');
+    const c = v(0, 0, 0);
+    // Which wheel's cylinder a corner lies in, or -1.
+    const owner = Int8Array.from({ length: at.count }, (_, i) => {
+      c.fromBufferAttribute(at, i).applyMatrix4(move);
+      return wheels.findIndex(({ mid }) => Math.abs(c.x - mid.x) < 0.18 && Math.hypot(c.y - mid.y, c.z - mid.z) < 0.275);
+    });
+    const tyres = wheels.map(() => [] as number[]);
+    const rest: number[] = [];
+    const index = g.index!;
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const w = owner[tri[0]];
+      (w >= 0 && owner[tri[1]] === w && owner[tri[2]] === w ? tyres[w] : rest).push(...tri);
+    }
+    if (rest.length === index.count) return;
+    wheels.forEach(({ spin, mid }, i) => {
+      if (tyres[i].length) add(spin, pick(g, tyres[i], move).translate(-mid.x, -mid.y, -mid.z), o.material);
+    });
+    g.setIndex(rest);
   });
   all.add(...wheels.map((w) => w.hub));
   all.geometry = new THREE.BufferGeometry();
@@ -407,7 +548,7 @@ export function dressPerseverance(model: THREE.Object3D, clips: THREE.AnimationC
     o.castShadow = o.receiveShadow = true;
     if (o.material instanceof THREE.MeshPhysicalMaterial && o.material.transmission > 0) o.material = glass;
   });
-  const wheels = splitWheels(model.getObjectByName('Wheels_objs') as THREE.Mesh);
+  const wheels = splitWheels(model);
   root.add(model);
   const arm = rigArm(model, clips);
   let out = 0;

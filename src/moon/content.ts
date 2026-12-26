@@ -1,3 +1,4 @@
+import type { RelicId } from '../sim/world/relics';
 import type { LossCause, Step } from '../sim/lunar/mission';
 import type { ExLoss, ExStep, Kind } from '../sim/world/expedition';
 import type { AlertKind, GoalId } from '../sim/world/surface';
@@ -208,16 +209,21 @@ export interface Site {
   lat: number;
   lon: number;
   text: string;
+  relic?: RelicId;
 }
 /** Worlds with ground to land on: what to expect there and where to go. Longitudes are east, −180 to 180. */
 export const ATLAS: Record<WorldId, { line: string; sky: string; places: Site[] }> = {
   moon: {
     line: 'Four days away, and the only other world people have walked on.', sky: '120 °C by day, −130 °C by night. No air.',
     places: [
-      { name: 'Apollo 11', lat: 0.674, lon: 23.473, text: 'Sea of Tranquility, 20 July 1969' },
+      { name: 'Apollo 11', lat: 0.674, lon: 23.473, text: 'Sea of Tranquility, 20 July 1969', relic: 'apollo11' },
+      { name: 'Apollo 12', lat: -3.012, lon: -23.422, text: 'Ocean of Storms, beside Surveyor 3', relic: 'apollo12' },
+      { name: 'Apollo 14', lat: -3.645, lon: -17.471, text: 'Hills of Fra Mauro', relic: 'apollo14' },
+      { name: 'Apollo 15', lat: 26.132, lon: 3.634, text: 'Hadley Rille, where the first lunar car drove', relic: 'apollo15' },
+      { name: 'Apollo 16', lat: -8.973, lon: 15.5, text: 'Highlands of Descartes', relic: 'apollo16' },
+      { name: 'Apollo 17', lat: 20.191, lon: 30.772, text: 'Valley of Taurus-Littrow, the last visit', relic: 'apollo17' },
       { name: 'Tycho', lat: -43.3, lon: -10.5, text: 'Young crater, 85 km wide, 4.7 km deep' },
       { name: 'Copernicus', lat: 9.6, lon: -20.6, text: 'Crater with terraced walls' },
-      { name: 'Hadley Rille', lat: 26.13, lon: 3.63, text: 'Apollo 15 drove the first lunar car here' },
     ],
   },
   mars: {
@@ -272,6 +278,7 @@ export const LOSSES: Record<LossCause, { title: string; text: string; next: stri
 export const EX_LOSSES: Record<ExLoss, { title: string; text: string; next: string }> = {
   crash: { title: 'Too fast', text: 'The craft hit the ground harder than its legs can take: 3 m/s straight down.', next: 'Slow down earlier. Below 30 m, stay under 2 m/s.' },
   tipped: { title: 'It tipped over', text: 'The slope or the sideways speed was too much.', next: 'Look for ground without red stripes and stop drifting before you touch down.' },
+  relic: { title: 'You hit the old lander', text: 'The legs came down on a lander that had stood there since the days of Apollo.', next: 'Keep the ring at least 25 m away from it. SPACE finds a free spot.' },
   empty: { title: 'Out of fuel', text: 'The tanks ran dry above the ground.', next: 'Pick a spot early and go straight to it.' },
   torn: { title: 'The parachute tore', text: 'It opened above Mach 2.2. The air hit it like a wall.', next: 'Wait until the Mach number is below 2.2, then open it.' },
 };

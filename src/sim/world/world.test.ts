@@ -217,3 +217,18 @@ test('Perseverance stops at a rock too, and sampling takes a few seconds', () =>
   for (let i = 0; i < 200; i++) s.step(0.02, 0, 0);
   assert.ok(!s.busy && got.includes('core'));
 });
+test('right turns the rover right on the spot, forward and backing up', () => {
+  for (const spec of [CREW_ROVER, STRIDER]) {
+    for (const way of [1, 0, -1]) {
+      const r = parkRover(flatGround, 0, 0, 0);
+      let least = Infinity;
+      for (let i = 0; i < 300; i++) {
+        const before = r.yaw;
+        drive(r, spec, flatGround, 1.62, way, 1, 0.02);
+        if (i > 25) least = Math.min(least, r.yaw - before);
+      }
+      assert.ok(least > 0, `${spec.name} ${way}: ${least}`);
+      if (way < 0) assert.ok(r.v < 0);
+    }
+  }
+});

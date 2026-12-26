@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { MouseLook } from '../game/look';
+import { behind, MouseLook } from '../game/look';
 import type { Exhibit, Part } from './exhibits';
 
 export interface Label {
@@ -22,6 +22,10 @@ interface Piece {
 const FLOOR = new THREE.Color(0x15171a);
 
 /** One model on a lit floor that can be turned, taken apart and pointed at. */
+/** Looks straight at the side of a model that faces +z. */
+const FRONT = -Math.PI / 2;
+const START = FRONT - 0.55;
+
 export class HangarScene {
   onPick: (id: string | null) => void = () => {};
   onGraphicsLost: (() => void) | null = null;
@@ -32,6 +36,8 @@ export class HangarScene {
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(34, 1, 0.1, 4000);
   private sun = new THREE.DirectionalLight(0xfff4e6, 2.6);
+  /** Light from behind, so that dark parts stand out from the dark room. */
+  private rim = new THREE.DirectionalLight(0xcfe0ff, 3.2);
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>;
   private holder = new THREE.Group();
   private person: THREE.Object3D | null = null;
@@ -44,7 +50,7 @@ export class HangarScene {
   private dimmed = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   private ghost = new THREE.MeshBasicMaterial({ color: 0x8d9299, transparent: true, opacity: 0.09, depthWrite: false });
   private shown = 0;
-  private yaw = 0.55;
+  private heading = START;
   private pitch = 0.08;
   private zoom = 1;
   private idle = 0;
@@ -81,13 +87,13 @@ export class HangarScene {
     }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.position.y = -0.01;
-    this.scene.add(this.sun, this.sun.target, this.holder, this.floor);
+    this.scene.add(this.sun, this.sun.target, this.rim, this.holder, this.floor);
     this.mouse = new MouseLook(canvas);
-    this.mouse.onMove = (x, y) => {
-      this.moved += Math.abs(x) + Math.abs(y);
+    this.mouse.onMove = (right, down) => {
+      this.moved += Math.abs(right) + Math.abs(down);
       this.idle = 0;
-      this.yaw -= x * 0.006;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + y * 0.004, -0.05, 1.3);
+      this.heading += right;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + down, -0.05, 1.3);
     };
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('click', this.onClick);
@@ -108,7 +114,9 @@ export class HangarScene {
     if (this.exhibit) this.holder.remove(this.exhibit.root);
     this.exhibit = e;
     this.holder.add(e.root);
-    e.root.updateMatrixWorld(true);
+    // Measured on the floor, not at the height of the last model.
+    this.holder.position.y = 0;
+    this.holder.updateMatrixWorld(true);
     this.pieces = [];
     this.whole.setFromObject(e.root);
     this.apart.copy(this.whole);
@@ -140,6 +148,7 @@ export class HangarScene {
       this.person.rotation.y = 0.5;
     }
     const reach = far * 1.3;
+    this.rim.position.set(0.9 * reach, reach * 0.7, -reach);
     this.sun.position.set(-0.55 * reach, reach * 1.1, 0.8 * reach);
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.1, far: reach * 4 });
     this.sun.shadow.normalBias = far * 0.0012;
@@ -147,7 +156,8 @@ export class HangarScene {
     this.shown = this.open;
     this.idle = 0;
     this.zoom = 1;
-    this.yaw = 0.55;
+    this.heading = START;
+    this.pitch = e.above ? 0.36 : 0.08;
   }
   /** Lights one part and fades the rest. */
   mark(id: string | null) {
@@ -247,7 +257,7 @@ export class HangarScene {
   };
   private onDown = () => { this.moved = 0; };
   private onClick = (e: MouseEvent) => {
-    if (this.moved > 6 || !this.exhibit) return;
+    if (this.moved > 0.03 || !this.exhibit) return;
     const r = this.canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.cam);
@@ -268,8 +278,8 @@ export class HangarScene {
     this.last = now;
     this.idle += dt;
     const columns = !!this.exhibit?.columns && this.open > 0.5;
-    if (columns && this.idle > 0.5) this.yaw += (0.12 - this.yaw) * (1 - Math.exp(-3 * dt));
-    else if (this.idle > 4 && !this.marked) this.yaw += dt * 0.12 * Math.min(1, this.idle - 4);
+    if (columns && this.idle > 0.5) this.heading += (FRONT - 0.12 - this.heading) * (1 - Math.exp(-3 * dt));
+    else if (this.idle > 4 && !this.marked) this.heading -= dt * 0.12 * Math.min(1, this.idle - 4);
     this.shown += (this.open - this.shown) * (1 - Math.exp(-5 * dt));
     const k = this.shown * this.shown * (3 - 2 * this.shown);
     for (const p of this.pieces) p.object.position.copy(p.home).addScaledVector(p.away, k);
@@ -285,9 +295,11 @@ export class HangarScene {
     const free = { w: Math.max(80, w - this.room.left - this.room.right), h: Math.max(80, h - this.room.top - this.room.bottom) };
     const tan = Math.tan((this.cam.fov * Math.PI) / 360);
     const broad = columns ? s.x * (w < 600 ? 1.6 : 1.2) : Math.hypot(s.x, s.z);
-    const reach = Math.max((s.y / 2) * (h / free.h), (broad / 2) * (h / free.w)) / tan * 1.12 + (columns ? s.z : broad) / 2;
+    const tall = s.y * Math.cos(this.pitch) + (columns ? s.z : broad) * Math.abs(Math.sin(this.pitch));
+    const reach = Math.max((tall / 2) * (h / free.h), (broad / 2) * (h / free.w)) / tan * 1.12 + (columns ? s.z : broad) / 2;
     const far = reach * this.zoom;
-    this.cam.position.set(c.x + Math.sin(this.yaw) * Math.cos(this.pitch) * far, Math.max(c.y + Math.sin(this.pitch) * far, 0.15), c.z + Math.cos(this.yaw) * Math.cos(this.pitch) * far);
+    this.cam.position.set(...behind(this.heading, this.pitch)).multiplyScalar(far).add(c);
+    this.cam.position.y = Math.max(this.cam.position.y, 0.15);
     this.cam.lookAt(c);
     this.cam.near = far * 0.02;
     this.cam.far = far * 8;

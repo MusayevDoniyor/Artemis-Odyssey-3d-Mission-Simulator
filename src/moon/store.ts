@@ -18,16 +18,18 @@ export interface Saved {
   visited: Array<WorldId | GiantId>;
   /** Best race time at each place, seconds. */
   laps: Record<string, number>;
+  /** Finds and old landers written down in the notebook. */
+  notes: string[];
 }
 
 export function loadSaved(mode: Mode | 'dock' | 'dive'): Saved {
   try {
     const raw = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Partial<Saved> | null;
-    if (raw && typeof raw.best === 'object') return { best: raw.best ?? {}, checkpoint: raw.checkpoint ?? null, visited: raw.visited ?? [], laps: raw.laps ?? {} };
+    if (raw && typeof raw.best === 'object') return { best: raw.best ?? {}, checkpoint: raw.checkpoint ?? null, visited: raw.visited ?? [], laps: raw.laps ?? {}, notes: raw.notes ?? [] };
   } catch {
     // Storage may be blocked or damaged; start clean.
   }
-  return { best: {}, checkpoint: null, visited: [], laps: {} };
+  return { best: {}, checkpoint: null, visited: [], laps: {}, notes: [] };
 }
 
 export function save(mode: Mode | 'dock' | 'dive', next: Saved): void {

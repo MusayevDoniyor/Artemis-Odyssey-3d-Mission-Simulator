@@ -4,7 +4,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, materials } from '../flight/craft';
-import { MouseLook } from '../game/look';
+import { behind, MouseLook } from '../game/look';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { getSharedGLTFLoader } from '../flight/loader';
 import { clamp } from '../sim/artemis2/constants';
@@ -14,6 +14,7 @@ import { buildEntry, type EntryModel } from './entry';
 import { buildLander, type LanderModel } from './lander';
 import { LOOKS, type Look } from './looks';
 import { buildArray, buildBags, buildDust, buildFlag, buildGate, buildPrints, buildRock, buildTracks, buildTubes, buildMound, PRINTS, Spray, TRACKS } from './props';
+import { loadApollo } from './apollo';
 import { buildCrewRover, buildStrider, dressPerseverance, type RoverModel, type Work } from './rovers';
 import type { LandingSite } from './site';
 import { buildSky, type Sky } from './sky';
@@ -21,7 +22,7 @@ import { rigSuit, type Suit } from './suit';
 import type { Stage, View } from '../sim/world/stage';
 import type { Ground } from '../sim/lunar/ground';
 import type { Rover, RoverSpec } from '../sim/world/rover';
-import { GATE_WIDTH, SAMPLE_TIME, type Race, type Surface } from '../sim/world/surface';
+import { GATE_WIDTH, SAMPLE_TIME, wrap, type Race, type Surface } from '../sim/world/surface';
 import { skyDirection, Terrain } from './terrain';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -60,6 +61,7 @@ export class MoonScene {
   private lamp = new THREE.SpotLight(0xfff6e6, 0, 60, 0.5, 0.5, 1);
   private spray = new Spray();
   private finds: THREE.Group[] = [];
+  private relic: THREE.Group | null = null;
   /** How far the camera has moved back to show the open parachute, 0 to 1. */
   private wide = 0;
   private mound!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -82,7 +84,7 @@ export class MoonScene {
   /** Length of this frame, s. */
   private moment = 0;
   private tilt = 0;
-  private yaw = 0.6;
+  private heading = -0.6;
   private pitch = 0.12;
   private zoom = 1;
   private slow = 0;
@@ -117,6 +119,8 @@ export class MoonScene {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.5, 1.8);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // Sized before the heavy work starts: later the page would have to wait for the graphics card.
+    this.resize(canvas.clientWidth, canvas.clientHeight);
     this.room = roomLight(this.renderer);
     this.scene.environmentIntensity = 0.12;
     this.sun.castShadow = true;
@@ -169,6 +173,14 @@ export class MoonScene {
     // The models compile while the ground is still downloading.
     void this.warm();
   }
+  /** The lower half of an Apollo lander, for the places where one stands. */
+  async loadRelic(): Promise<void> {
+    if (this.relic) return;
+    const relic = await loadApollo(true);
+    if (this.disposed || this.relic) return;
+    this.relic = relic;
+    this.scene.add(relic);
+  }
   /** Prepares everything in the scene for drawing without freezing the page. */
   async warm(): Promise<void> {
     this.scene.environment = await this.room;
@@ -214,7 +226,8 @@ export class MoonScene {
   }
 
   resize(w: number, h: number) {
-    if (w < 2 || h < 2) return;
+    const width = Math.floor(w * this.renderer.getPixelRatio());
+    if (w < 2 || h < 2 || (w === this.size.w && h === this.size.h && this.canvas.width === width)) return;
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
@@ -248,16 +261,16 @@ export class MoonScene {
     this.renderer.forceContextLoss();
   };
   /** Mouse right turns the view right. */
-  private onMove = (x: number, y: number) => {
+  private onMove = (right: number, down: number) => {
     if (this.shot === 'walk') {
-      this.bearing += x * 0.004;
-      this.onLook?.(x * 0.004, -y * 0.004);
+      this.bearing += right;
+      this.onLook?.(right, -down);
       return;
     }
-    if (this.shot === 'ride') this.aside += x * 0.005;
-    else if (this.shot === 'land') this.bearing += x * 0.005;
-    else this.yaw -= x * 0.005;
-    this.pitch = clamp(this.pitch + y * 0.004, this.shot === 'land' ? -0.4 : -0.2, 1.2);
+    if (this.shot === 'ride') this.aside = wrap(this.aside + right);
+    else if (this.shot === 'land') this.bearing += right;
+    else this.heading += right;
+    this.pitch = clamp(this.pitch + down, this.shot === 'land' ? -0.4 : -0.2, 1.2);
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -377,7 +390,7 @@ export class MoonScene {
     this.tracked = null;
     this.mound.visible = false;
     this.flag.rotation.x = 0;
-    this.yaw = 0.6;
+    this.heading = -0.6;
     this.pitch = 0.12;
     this.zoom = 1;
     this.aside = 0;
@@ -421,6 +434,14 @@ export class MoonScene {
     const { ground } = m.site;
     const s = m.surface;
     const u = this.terrain!.uniforms;
+    const old = m.relic;
+    if (this.relic) this.relic.visible = !!old && !m.high;
+    if (this.relic && old) {
+      // Stands on its four pads, along the slope between them.
+      const [e, w, n, f] = [[4.6, 0], [-4.6, 0], [0, 4.6], [0, -4.6]].map(([x, z]) => ground.height(old.x + x, old.z + z));
+      this.relic.position.set(old.x, (e + w + n + f) / 4, old.z);
+      this.relic.quaternion.setFromUnitVectors(UP, new THREE.Vector3(w - e, 9.2, f - n).normalize());
+    }
     const out = !!s && !!m.landed && !m.high && (!title || !s.manned);
     const crewed = out && s.manned;
     this.crew.visible = this.flag.visible = !!crewed && m.view !== 'climb';
@@ -618,7 +639,7 @@ export class MoonScene {
     const small = title && m.dress !== 'ship';
     const cut = shot !== this.shot;
     if (cut) {
-      this.yaw = { title: 2.52, orbit: 0.42, brake: 4.29, land: 0, walk: 0, ride: 0, pad: 5.74, climb: 5.04, wreck: 5.74 }[shot];
+      this.heading = { title: -2.52, orbit: -0.42, brake: -4.29, land: 0, walk: 0, ride: 0, pad: -5.74, climb: -5.04, wreck: -5.74 }[shot];
       this.pitch = { title: 0.03, orbit: 0.6, brake: 0.16, land: 0, walk: 0, ride: 0.3, pad: 0.05, climb: 0.2, wreck: 0.22 }[shot];
       this.zoom = 1;
       this.aside = 0;
@@ -646,13 +667,13 @@ export class MoonScene {
         const back = 4.4 * this.zoom;
         const side = this.mouse.locked ? 0.75 : 0;
         const [hx, hy, hz] = [w.x - Math.sin(a) * side, ground.height(w.x, w.z) + w.hop + 1.55, w.z + Math.cos(a) * side];
-        eye.set(hx - Math.cos(a) * Math.cos(tilt) * back, hy - Math.sin(tilt) * back, hz - Math.sin(a) * Math.cos(tilt) * back);
+        eye.set(...behind(a, -tilt)).multiplyScalar(back).add(new THREE.Vector3(hx, hy, hz));
         this.besideShip(m.surface!, new THREE.Vector3(hx, hy, hz), eye);
         at.set(hx + Math.cos(a) * 2, hy + Math.tan(tilt) * 2 + 0.25, hz + Math.sin(a) * 2);
       }
     } else if (shot === 'ride' && this.first) {
       const r = m.surface!.rover;
-      if (!this.mouse.locked) this.aside *= Math.exp(-dt * Math.min(1.2, Math.abs(r.v) * 0.4));
+      if (this.mouse.resting) this.aside *= Math.exp(-dt * Math.min(1.2, Math.abs(r.v) * 0.4));
       // The driver stands at the console; the robot looks from the cameras on its mast.
       const { spec } = m.surface!;
       const seat = spec.legs ? new THREE.Vector3(0.62, 2.12, 0) : spec.crewed ? new THREE.Vector3(-1.12, 2.5, 0) : new THREE.Vector3(0.75, 2.15, 0.55);
@@ -673,11 +694,11 @@ export class MoonScene {
       near = 0.2;
     } else if (shot === 'ride') {
       const r = m.surface!.rover;
-      // The view swings back behind the rover once it drives.
-      if (!this.mouse.locked) this.aside *= Math.exp(-dt * Math.min(1.2, Math.abs(r.v) * 0.4));
+      // The view swings back behind the rover once it drives and the player has stopped looking around.
+      if (this.mouse.resting) this.aside *= Math.exp(-dt * Math.min(1.2, Math.abs(r.v) * 0.4));
       const back = 9 * this.zoom;
       const a = r.yaw + this.aside;
-      eye.set(r.x - Math.cos(a) * back * Math.cos(this.pitch), r.y + 1.4 + Math.sin(this.pitch) * back, r.z - Math.sin(a) * back * Math.cos(this.pitch));
+      eye.set(...behind(a, this.pitch)).multiplyScalar(back).add(new THREE.Vector3(r.x, r.y + 1.4, r.z));
       const ahead = 5 * this.besideShip(m.surface!, new THREE.Vector3(r.x, r.y + 1.4, r.z), eye);
       at.set(r.x + Math.cos(a) * ahead, r.y + 1.3, r.z + Math.sin(a) * ahead);
       near = 0.3;
@@ -714,10 +735,11 @@ export class MoonScene {
       const base = shot === 'pad' ? new THREE.Vector3(ux, ground.height(ux, uz), uz) : p.clone();
       const ahead = new THREE.Vector3().crossVectors(up, new THREE.Vector3(0, 0, 1)).normalize();
       const right = new THREE.Vector3().crossVectors(ahead, up).normalize();
+      const [x, y, z] = behind(this.heading, this.pitch);
       eye.copy(base)
-        .addScaledVector(ahead, Math.cos(this.yaw) * Math.cos(this.pitch) * -reach)
-        .addScaledVector(right, Math.sin(this.yaw) * Math.cos(this.pitch) * reach)
-        .addScaledVector(up, Math.sin(this.pitch) * reach + (small ? 1.4 : 5));
+        .addScaledVector(ahead, x * reach)
+        .addScaledVector(right, z * reach)
+        .addScaledVector(up, y * reach + (small ? 1.4 : 5));
       at.copy(p).addScaledVector(new THREE.Vector3(...m.craft.axis), shot === 'orbit' ? 11 + m.gap * 0.5 : small ? 1 : shot === 'pad' ? 7 - Math.min(m.clearance, 45) * 0.3 : m.dress === 'ship' ? 7 : 1 + 15 * this.wide);
     }
     if (!high && shot !== 'brake' && shot !== 'climb') eye.y = Math.max(eye.y, ground.height(eye.x, eye.z) + (shot === 'walk' || shot === 'ride' ? 1 : 2));

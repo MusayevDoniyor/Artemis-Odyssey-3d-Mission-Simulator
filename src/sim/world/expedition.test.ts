@@ -4,7 +4,9 @@ import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { flatGround, tiledGround } from '../lunar/ground';
 import { NO_INPUT, type Assist } from '../lunar/mission';
+import { ATLAS } from '../../moon/content';
 import { Expedition, type ExSite, type ExStep } from './expedition';
+import type { Nav } from './nav';
 import { decodeGlobe, makeSite } from './terrainMaker';
 import { WORLDS, type WorldId } from './worlds';
 
@@ -89,4 +91,72 @@ test('an expedition restored from a checkpoint continues the same way', () => {
   runTo(a, 'surface');
   runTo(b, 'surface');
   assert.deepEqual(b.landed, a.landed);
+});
+
+test('the ship lands apart from an old lander, which can be looked at once and stops a rover', () => {
+  const m = new Expedition('free', 'cadet', { ground: flatGround, elevation: 0, world: 'moon', relic: 'apollo11' });
+  const { x, z } = m.relic!;
+  const off = () => Math.hypot(m.target[0] - x, m.target[1] - z);
+  assert.ok(off() >= 60 && off() < 90, `${off()} m away`);
+  m.action();
+  runTo(m, 'approach');
+  m.target = [x, z];
+  m.action();
+  assert.ok(off() >= 60, `the flat spot is ${off()} m away`);
+  runTo(m, 'surface');
+  const s = m.surface!;
+  assert.ok(s.finds.every((f) => Math.hypot(f.x - x, f.z - z) >= 25) && !s.atRelic);
+  Object.assign(s.rover, { x: x - 12, z, yaw: 0 });
+  s.riding = true;
+  for (let t = 0; t < 12; t += 0.05) m.advance(0.05, { ...NO_INPUT, walk: 1 });
+  assert.ok(Math.hypot(s.rover.x - x, s.rover.z - z) > 4.4, 'went through the lander');
+  assert.ok(s.atRelic);
+  m.action();
+  assert.ok(!s.atRelic && s.relic!.done);
+  assert.deepEqual(m.found, ['apollo11']);
+});
+test('places without an old lander have none', () => {
+  assert.equal(new Expedition('free', 'cadet', { ground: flatGround, elevation: 0, world: 'moon' }).relic, null);
+});
+
+test('beside an old lander nothing is set down inside it, and landing on it is refused', () => {
+  for (let i = 0; i < 8; i++) {
+    const m = new Expedition('free', 'cadet', { ground: flatGround, elevation: 0, world: 'moon', relic: 'apollo11' });
+    const { x, z } = m.relic!;
+    m.action();
+    runTo(m, 'approach');
+    m.target = [x + Math.cos(i * 0.785) * 20, z + Math.sin(i * 0.785) * 20];
+    assert.ok(m.crowded(...m.target));
+    runTo(m, 'surface');
+    const s = m.surface!;
+    const all: Array<[number, number]> = [[s.rover.x, s.rover.z], [s.other!.rover.x, s.other!.rover.z], s.mate, [s.flag.x, s.flag.z]];
+    for (const [a, b] of all) assert.ok(Math.hypot(a - x, b - z) > 5, `${i}: ${Math.hypot(a - x, b - z)} m from the old lander`);
+  }
+  const m = new Expedition('free', 'cadet', { ground: flatGround, elevation: 0, world: 'moon', relic: 'apollo11' });
+  m.action();
+  runTo(m, 'approach');
+  m.target = [m.relic!.x, m.relic!.z];
+  runTo(m, 'surface');
+  assert.equal(m.loss, 'relic');
+});
+test('all six Apollo landers can be visited', () => {
+  const map = decodeGlobe(inflateSync(readFileSync(new URL('../../../public/assets/worlds/moon.bin', import.meta.url))), 'moon');
+  const sites = ATLAS.moon.places.filter((p) => p.relic);
+  assert.equal(sites.length, 6);
+  for (const { name, lat, lon, relic } of sites) {
+    const { tiles, file } = makeSite(map, 'moon', lat, lon);
+    const m = new Expedition('free', 'cadet', { ground: tiledGround(tiles), elevation: file.elevation, world: 'moon', relic });
+    const { x, z } = m.relic!;
+    m.action();
+    runTo(m, 'surface');
+    assert.equal(m.step, 'surface', `${name}: ${m.loss}`);
+    const s = m.surface!;
+    const off = Math.hypot(m.landed![0] - x, m.landed![1] - z);
+    assert.ok(off >= 55 && off < 250, `${name}: ${off} m away`);
+    const { map: ways } = s as unknown as { map: Nav };
+    const field = ways.field(...m.landed!);
+    const way = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ways.cost(field, x + Math.cos(i * 0.785) * 8, z + Math.sin(i * 0.785) * 8)));
+    assert.ok(way < 1600, `${name}: no way there, cost ${way}`);
+    assert.equal(s.finds.length, 3, name);
+  }
 });

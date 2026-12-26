@@ -8,6 +8,7 @@ import { Body, command, dot, fly, len, measureTouchdown, steerToGate, TOUCHDOWN,
 import type { Assist, MoonInput, MoonResult } from '../lunar/mission';
 import { NO_INPUT } from '../lunar/mission';
 import { clearanceOf, FLAT, flatSpot, easyRate, flyByHand, flyToRing, sidePush, stopPoint } from './descent';
+import { RELICS, type Relic, type RelicId } from './relics';
 import { CREW_ROVER, PERSEVERANCE, STRIDER } from './rover';
 import type { Dress, Stage, View } from './stage';
 import { Surface, type GoalId, type SurfaceState } from './surface';
@@ -15,12 +16,18 @@ import { gravityOf, WORLDS, type WorldId } from './worlds';
 
 export type Kind = 'mars' | 'free';
 export type ExStep = 'orbit' | 'entry' | 'chute' | 'braking' | 'approach' | 'surface' | 'aboard' | 'climb' | 'done';
-export type ExLoss = 'crash' | 'tipped' | 'empty' | 'torn';
+export type ExLoss = 'crash' | 'tipped' | 'empty' | 'torn' | 'relic';
 export interface ExSite {
   ground: Ground;
   elevation: number;
   world: WorldId;
+  /** An Apollo lander stands here. */
+  relic?: RelicId;
 }
+/** Free distance the ship keeps from an old lander, m. */
+const APART = 60;
+/** Closer than this, a landing beside an old lander is not safe, m. */
+const CROWDED = 25;
 export interface ExSnapshot {
   kind: Kind;
   assist: Assist;
@@ -77,6 +84,9 @@ export class Expedition implements Stage {
   log: Array<{ text: string; tone: 'info' | 'bad' }> = [];
   readonly body: Body;
   readonly vehicle: Vehicle;
+  /** What the player has found so far, as keys of the notebook. */
+  readonly found: string[] = [];
+  readonly relic: Relic | null = null;
   readonly gap = 0;
   readonly orion = false;
   maxG = 0;
@@ -91,9 +101,13 @@ export class Expedition implements Stage {
     const pace = Math.min(26, Math.sqrt(1.4 * sidePush(this.body) * 420));
     this.gate = this.thick ? { v: 7, back: 110 } : { v: pace, back: pace * 16 };
     this.vehicle = kind === 'mars' ? SKY_CRANE : explorerFor(site.world);
-    const spot = flatSpot(this.body, this.vehicle, [0, 0], 700);
+    if (site.relic) {
+      const [x, z] = flatSpot(this.body, this.vehicle, [0, 0], 700) ?? [0, 0];
+      this.relic = { id: site.relic, x, z, done: false };
+    }
+    const spot = this.flat(this.relic ? [this.relic.x, this.relic.z] : [0, 0], 700);
     // The Mars computer compares the ground with its map and starts from a rough spot, as on the Moon.
-    this.target = kind === 'free' ? spot ?? [0, 0] : [0, 0];
+    this.target = kind === 'free' ? spot ?? (this.relic ? [this.relic.x + APART, this.relic.z] : [0, 0]) : [0, 0];
     this.craft = { t: 0, p: this.arc(-0.35 * world.radius, 0.9 * world.radius).p, v: [0, 0, 0], axis: [0, 1, 0], prop: this.vehicle.prop, throttle: 0 };
   }
   static restore(s: ExSnapshot, site: ExSite): Expedition {
@@ -136,7 +150,7 @@ export class Expedition implements Stage {
     }
     this.pilot = 'auto';
     const under = this.body.under(this.craft.p);
-    this.target = flatSpot(this.body, this.vehicle, under) ?? under;
+    this.target = this.flat(under) ?? under;
     this.say('The computer lands. Move the ring if you like.');
   }
   get guided(): boolean {
@@ -146,7 +160,7 @@ export class Expedition implements Stage {
     return this.step !== 'approach' ? null : this.guided ? this.target : stopPoint(this.craft, this.body);
   }
   get wreck(): 'crushed' | 'tipped' | null {
-    return this.loss === null ? null : this.loss === 'tipped' ? 'tipped' : 'crushed';
+    return this.loss === null ? null : this.loss === 'tipped' || this.loss === 'relic' ? 'tipped' : 'crushed';
   }
 
   // ------------------------------------------------------------ readouts
@@ -172,6 +186,10 @@ export class Expedition implements Stage {
     if (this.kind === 'free') return Infinity;
     return (this.craft.prop * this.vehicle.isp * 9.80665) / ((this.vehicle.dry + this.craft.prop) * this.body.g);
   }
+  /** An old lander stands too close to this point to land on it. */
+  crowded(x: number, z: number): boolean {
+    return !!this.relic && Math.hypot(x - this.relic.x, z - this.relic.z) < CROWDED;
+  }
   slopeAt(x: number, z: number): number {
     return measureTouchdown({ ...this.craft, p: [x, 0, z] }, this.body, this.vehicle).slope;
   }
@@ -183,6 +201,21 @@ export class Expedition implements Stage {
 
   // ------------------------------------------------------------ orders
 
+  /** The nearest flat ground that keeps clear of an old lander. */
+  private flat(from: [number, number], reach = 320): [number, number] | null {
+    const { relic } = this;
+    const near = flatSpot(this.body, this.vehicle, from, reach);
+    const off = (p: [number, number]) => (relic ? Math.hypot(p[0] - relic.x, p[1] - relic.z) : Infinity);
+    if (!near || !relic || off(near) >= APART) return near;
+    const side = Math.atan2(from[1] - relic.z, from[0] - relic.x);
+    let best: [number, number] | null = null;
+    for (let i = 0; i < 12; i++) {
+      const a = side + (i / 12) * 2 * Math.PI;
+      const spot = flatSpot(this.body, this.vehicle, [relic.x + Math.cos(a) * (APART + 5), relic.z + Math.sin(a) * (APART + 5)], reach);
+      if (spot && off(spot) >= APART && (!best || off(spot) < off(best))) best = spot;
+    }
+    return best;
+  }
   private arc(range: number, altitude: number): { p: Vec; ahead: Vec } {
     const a = range / this.body.radius;
     const r = this.body.radius + altitude;
@@ -202,7 +235,7 @@ export class Expedition implements Stage {
         this.lightUp();
         return true;
       case 'approach': {
-        const spot = this.pilot === 'auto' || this.cruise !== null ? flatSpot(this.body, this.vehicle, this.pilot === 'auto' ? this.target : this.body.under(this.craft.p), 500) : null;
+        const spot = this.pilot === 'auto' || this.cruise !== null ? this.flat(this.pilot === 'auto' ? this.target : this.body.under(this.craft.p), 500) : null;
         if (this.cruise !== null) {
           this.cruise = null;
           this.rate = -4;
@@ -235,8 +268,17 @@ export class Expedition implements Stage {
       s.sample(() => {
         find.done = true;
         const left = s.finds.filter((f) => !f.done).length;
-        this.say(`${FINDS[this.site.world][s.finds.length - left - 1]} ${left ? `${left} more to find.` : 'That was the last one here.'}`);
+        const i = s.finds.length - left - 1;
+        this.found.push(`${this.site.world}.${i}`);
+        this.say(`${FINDS[this.site.world][i]} ${left ? `${left} more to find.` : 'That was the last one here.'}`);
       });
+      return true;
+    }
+    if (s.atRelic) {
+      const { id } = s.relic!;
+      s.relic!.done = true;
+      this.found.push(id);
+      this.say(RELICS[id].text);
       return true;
     }
     if (s.remote) return s.swap();
@@ -466,6 +508,7 @@ export class Expedition implements Stage {
     c.throttle = 0;
     c.v = [0, 0, 0];
     c.p[1] -= this.clearance;
+    if (this.relic && Math.hypot(x - this.relic.x, z - this.relic.z) < this.vehicle.legRadius + 6) return this.lose('relic');
     if (t.vertical > TOUCHDOWN.vertical) return this.lose(dry ? 'empty' : 'crash');
     if (t.horizontal > TOUCHDOWN.horizontal || t.slope > TOUCHDOWN.slope || t.tilt > 15) return this.lose('tipped');
     c.axis = [0, 1, 0];
@@ -483,7 +526,7 @@ export class Expedition implements Stage {
     const place = { ground: this.site.ground, g: this.body.g, radius: this.body.radius, earth: null };
     // On Venus only the robot goes out.
     const alone = this.site.world === 'venus';
-    const s = new Surface(place, landed, mars ? PERSEVERANCE : alone ? STRIDER : CREW_ROVER, mars ? 0 : this.vehicle.legRadius, mars ? MARS_PLAN : [], this.assist === 'cadet', (text) => this.say(text), mars || alone ? null : STRIDER);
+    const s = new Surface(place, landed, mars ? PERSEVERANCE : alone ? STRIDER : CREW_ROVER, mars ? 0 : this.vehicle.legRadius, mars ? MARS_PLAN : [], this.assist === 'cadet', (text) => this.say(text), mars || alone ? null : STRIDER, this.relic);
     if (!mars) s.scatter();
     return s;
   }
@@ -526,7 +569,7 @@ export class Expedition implements Stage {
 export { FLAT };
 
 /** What the scanner leads to, in the order it is found. */
-const FINDS: Record<WorldId, [string, string, string]> = {
+export const FINDS: Record<WorldId, [string, string, string]> = {
   moon: ['Orange glass: droplets from a fire fountain billions of years ago.', 'Bright rock from the old crust, once afloat on an ocean of magma.', 'A splash of melted rock from a distant impact.'],
   mars: ['A meteorite of iron and nickel. Rovers have found several here.', 'Pale veins of gypsum: water once ran through this crack.', 'Small round pebbles of hematite. They grow in wet ground.'],
   mercury: ['Rock rich in sulphur. Mercury has far more of it than Earth.', 'Glass from an impact at tens of kilometres per second.', 'A hollow in the making: something here turns to gas in the heat.'],

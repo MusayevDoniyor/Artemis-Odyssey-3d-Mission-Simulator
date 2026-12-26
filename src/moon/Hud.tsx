@@ -4,6 +4,7 @@ import { clamp, DEG } from '../sim/artemis2/constants';
 import { LANDER, RETURN_PROP, TOUCHDOWN } from '../sim/lunar/lander';
 import { MoonMission } from '../sim/lunar/mission';
 import { FLAT } from '../sim/world/descent';
+import { RELICS } from '../sim/world/relics';
 import { HOT, layerAt } from '../sim/world/drill';
 import type { Expedition } from '../sim/world/expedition';
 import { CLOSE, type Surface } from '../sim/world/surface';
@@ -34,7 +35,10 @@ function brief(m: Mission): { title: string; goal: string; how: string; why: str
     };
   }
   const goal = s.goal;
-  if (!goal) return from(!s.manned || s.remote ? REMOTE : ROAMING);
+  if (!goal) {
+    const text = from(!s.manned || s.remote ? REMOTE : ROAMING);
+    return s.relic && !s.relic.done ? { ...text, goal: `${RELICS[s.relic.id].craft}, an Apollo lander, stands here. Follow the mark. Three finds lie around too: more bars on the scanner mean closer.` } : text;
+  }
   const task = TASKS[goal.id];
   const { kind } = s.intent;
   const drive = s.riding ? `W forward, S brakes and reverses, A and D steer.${s.spec.crewed ? ' R is full power.' : ''}` : 'W, A, S and D walk, J jumps. Drag the mouse to look.';
@@ -216,6 +220,7 @@ function warning(m: Mission): string | null {
   if (m.step !== 'approach' || (!(m instanceof MoonMission) && m.cruise !== null)) return null;
   const c = m.craft;
   if (m.hoverTime < (m instanceof MoonMission ? 0 : 12)) return m instanceof MoonMission ? 'You are burning the fuel for the trip home. Land now' : 'Almost out of fuel. Land now';
+  if (!(m instanceof MoonMission) && m.ring && m.crowded(...m.ring)) return `${RELICS[m.relic!.id].craft} is too close. ${m.pilot === 'auto' ? 'Press SPACE' : 'Fly further away'}`;
   if (m.pilot === 'auto') return m.clearance < 60 && m.slopeAt(...m.target) > TOUCHDOWN.slope ? 'The ring is on a slope. Press SPACE' : null;
   if (m.clearance < 40 && -c.v[1] > 4) return 'Too fast. Hold R';
   if (m.clearance < 15 && Math.hypot(c.v[0], c.v[2]) > TOUCHDOWN.horizontal) return 'Drifting. Let go of the keys';
@@ -330,6 +335,7 @@ function GoalMark({ engine, s }: { engine: MoonEngine; s: Surface }) {
   else if (to.kind === 'ride' || (to.kind === 'walk' && to.x === s.rover.x && to.z === s.rover.z)) target = { ...target, label: 'Rover', lift: 2 };
   else if (g?.id === 'board') target.lift = 6;
   else if (!g && s.nearest && s.nearest.d < CLOSE) target = { ...s.nearest.find, label: 'Find', lift: 1.8 };
+  else if (!g && s.relic && !s.relic.done) target = { ...s.relic, label: RELICS[s.relic.id].craft, lift: 5 };
   else if (!g) {
     // Free flight: the way back to the ship.
     const [lx, lz] = s.landed;

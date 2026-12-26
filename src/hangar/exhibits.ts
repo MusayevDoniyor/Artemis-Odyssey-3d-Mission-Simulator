@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { buildServiceModule, loadCrewModule, type Mats } from '../flight/craft';
 import { buildProbe } from '../dive/probe';
 import { getSharedGLTFLoader } from '../flight/loader';
+import { loadApollo } from '../moon/apollo';
 import { buildLander } from '../moon/lander';
-import { buildCrewRover, buildStrider } from '../moon/rovers';
+import { buildCrewRover, buildStrider, splitWheels } from '../moon/rovers';
 import { flatGround } from '../sim/lunar/ground';
 import { CREW_ROVER, parkRover, STRIDER } from '../sim/world/rover';
 import type { RocketSpec, Stage } from '../sim/rocket/spec';
@@ -33,6 +34,8 @@ export interface Exhibit {
   parts: Part[];
   /** Stands apart in columns, side by side across the picture. */
   columns?: boolean;
+  /** Wide and flat, so it is first seen from above. */
+  above?: boolean;
 }
 const n = (v: number, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d });
 const tonnes = (kg: number) => `${n(kg / 1000, kg < 10_000 ? 1 : 0)} t`;
@@ -154,7 +157,7 @@ export async function orionExhibit(m: Mats): Promise<Exhibit> {
   inner.add(service.group, crew);
   inner.position.y = -74.9;
   root.add(inner);
-  return { root, parts: gather(root, ORION) };
+  return { root, parts: gather(root, ORION), above: true };
 }
 
 const LANDER: Record<string, Info> = {
@@ -172,6 +175,20 @@ const LANDER: Record<string, Info> = {
 export function landerExhibit(m: Mats): Exhibit {
   const { root } = buildLander(m);
   return { root, parts: gather(root, LANDER) };
+}
+
+const APOLLO: Record<string, Info> = {
+  engine: { name: 'Descent engine', text: 'It could be throttled, so that the crew could hover and look for a flat place.', ask: 'Which part let the crew hover?', away: { up: -1.4 } },
+  legs: { name: 'Legs', text: 'Crushable aluminium honeycomb inside took the shock of the landing. They were folded until the ship was in space.', facts: [['Across the legs', '9.4 m']], ask: 'Which part took the shock of landing?', away: { up: -0.6, out: 0 } },
+  porch: { name: 'Porch and ladder', text: 'The lowest step hung well above the ground, so the last move was a jump.', ask: 'Where did Armstrong climb down?', away: { z: 2.6 } },
+  base: { name: 'Lower half', text: 'Tanks, tools and, on the last three flights, a folded car. Gold-coloured film kept out the heat. It served as the launch pad and stayed on the Moon.', ask: 'Which part is still on the Moon?', away: {} },
+  cabin: { name: 'Upper half', text: 'Two people stood in here, without seats, to save weight. It flew them back to orbit with one engine that had to work.', facts: [['Living space', '4.5 m³']], ask: 'Which part brought the crew back to orbit?', away: { up: 2.4 } },
+  jets: { name: 'Thruster pods', text: 'Four groups of four small nozzles turned the ship.', ask: 'Which part turned the ship?', away: { up: 2.4, out: 1.8 } },
+  dishes: { name: 'Antennas', text: 'One dish talked to Earth. Another was a radar that found the mother ship in orbit.', ask: 'Which part found the mother ship?', away: { up: 4.2 } },
+};
+export async function apolloExhibit(): Promise<Exhibit> {
+  const root = await loadApollo(false);
+  return { root, parts: gather(root, APOLLO), above: true };
 }
 
 const PROBE: Record<string, Info> = {
@@ -198,9 +215,10 @@ export function probeExhibit(m: Mats): Exhibit {
 
 const ROVER: Record<string, Info> = {
   frame: { name: 'Frame', text: 'A flat bed that carries people, tools and rocks.', facts: [['Top speed', '15 km/h'], ['Steepest slope', '20°']], away: {} },
-  wheels: { name: 'Wheels', text: 'Metal, because rubber would turn hard as glass in the cold. Every wheel has its own motor and can steer.', ask: 'Which part would break if it were made of rubber?', away: { out: 1.2, up: -0.1 } },
-  battery: { name: 'Batteries', text: 'They must last through a cold night of up to two weeks.', ask: 'Which part must survive two weeks of night?', away: { up: 1.1 } },
+  wheels: { name: 'Wheels', text: 'Metal, because rubber would turn hard as glass in the cold. Every wheel has its own motor and spring and can steer.', ask: 'Which part would break if it were made of rubber?', away: { out: 1.2, up: -0.1 } },
+  battery: { name: 'Batteries', text: 'They must last through a cold night of up to two weeks. Fins on top throw heat into the sky.', ask: 'Which part must survive two weeks of night?', away: { up: 1.1 } },
   drill: { name: 'Drill', text: 'Brings up frozen soil from a metre below.', ask: 'Which part reaches the ice?', away: { x: 1.3, up: 0.3 } },
+  tools: { name: 'Tools and rock boxes', text: 'Scoop, hammer and tongs with long handles, because a stiff suit cannot bend down far. Rocks ride home in closed boxes.', ask: 'Which part carries the rocks?', away: { up: 1.5, x: -0.1 } },
   deck: { name: 'Driving deck', text: 'The crew stands. In a stiff suit that is easier than sitting down.', away: { x: -1.3, up: 0.3 } },
   driver: { name: 'Driver', text: 'You.', away: { x: -1.3, up: 1.9 } },
   mast: { name: 'Camera and antenna', text: 'Mission Control can see and drive the rover from Earth when nobody is aboard.', ask: 'Which part lets Earth drive the rover?', away: { up: 1.5, z: -0.9 } },
@@ -224,7 +242,7 @@ const WALKER: Record<string, Info> = {
 export function striderExhibit(m: Mats): Exhibit {
   const { root, pose } = buildStrider(m);
   pose(parkRover(flatGround, 0, 0, 0), STRIDER, false, flatGround);
-  return { root, parts: gather(root, WALKER) };
+  return { root, parts: gather(root, WALKER), above: true };
 }
 
 const PERSEVERANCE: Record<string, Info> = {
@@ -254,6 +272,7 @@ export async function perseveranceExhibit(): Promise<Exhibit> {
     o.castShadow = o.receiveShadow = true;
     if (o.material instanceof THREE.MeshPhysicalMaterial && o.material.transmission > 0) o.material = glass;
   });
+  splitWheels(scene);
   root.add(scene);
   return { root, parts: gather(root, PERSEVERANCE) };
 }
