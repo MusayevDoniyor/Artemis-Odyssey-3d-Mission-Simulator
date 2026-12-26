@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { MenuKeys } from '../game/SettingsWindow';
 import { PhotoBar } from '../game/PhotoBar';
 import '../flight/flight.css';
 import '../moon/moon.css';
@@ -88,9 +89,8 @@ function Keys() {
     <dl className="af-keys">
       <dt><kbd>Space</kbd></dt><dd>The next order, or skip ahead</dd>
       <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Flatter, steeper</dd>
-      <dt><kbd>N</kbd></dt><dd>Faster time</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button. Press again to free it</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Pause</dd>
+      <MenuKeys />
     </dl>
   );
 }
@@ -120,7 +120,6 @@ function Hud({ engine, m, step }: { engine: DiveEngine; m: Dive; step: Exclude<D
         {falling && <Read label="Battery" value={`${Math.ceil(m.battery / 60)} min`} alert={m.battery < 600} />}
       </div>
       {step === 'sink' && !m.cutNow && <button className="am-extra" onClick={() => engine.cut()}>Cut the parachute now <kbd>F</kbd></button>}
-      {falling && <button className="am-extra" aria-pressed={engine.fast} onClick={() => engine.toggleSpeed()}>40× time <kbd>N</kbd></button>}
     </>
   );
   return (

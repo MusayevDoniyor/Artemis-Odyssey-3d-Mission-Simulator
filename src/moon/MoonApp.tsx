@@ -69,7 +69,7 @@ function Title({ engine, mode }: { engine: MoonEngine | null; mode: 'moon' | 'ma
         <summary>Controls</summary>
         <MoonKeys />
       </details>
-      <p className="af-note">{text.note} <a href="/">All missions</a></p>
+      <p className="af-note">{text.note}</p>
     </main>
   );
 }

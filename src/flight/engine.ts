@@ -284,7 +284,7 @@ export class Engine {
     else if (k === 'KeyT') this.toggleHold();
     else if (k === 'Comma') this.shiftWarp(-1);
     else if (k === 'Period') this.shiftWarp(1);
-    else if (k === 'Escape' || k === 'KeyP') this.togglePause();
+    else if (k === 'Escape' || k === 'KeyP' || k === 'KeyO') this.togglePause();
   };
   private onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);

@@ -1,5 +1,5 @@
 import { PhotoButton } from '../game/PhotoBar';
-import { SettingsButton, SoundButton } from '../game/SettingsWindow';
+import { MissionsLink, SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ascentGuide } from '../sim/artemis2/ascent';
 import { clamp, DEG, EARTH, SLS } from '../sim/artemis2/constants';
@@ -71,6 +71,7 @@ export function Hud({ engine }: { engine: Engine }) {
           <PhotoButton photo={engine.scene.photo} />
           <SettingsButton />
           <button className="af-quiet" onClick={() => engine.title()}>Leave to title</button>
+          <MissionsLink />
         </div>
       )}
     </>
@@ -127,7 +128,7 @@ function TimeBar({ engine }: { engine: Engine }) {
       )}
       <div className="af-sys">
         <SoundButton />
-        <button onClick={() => engine.togglePause()}>Pause</button>
+        <button onClick={() => engine.togglePause()}>Pause <kbd>P</kbd></button>
       </div>
     </section>
   );

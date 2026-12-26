@@ -41,8 +41,10 @@ function noiseCanvas(w: number, h: number, base: [number, number, number], sprea
   return t;
 }
 
+/** Walls are seen from both sides: tanks and stages open up when they come apart. Shadows still come from the far side, or lit walls would speckle. */
+export const WALL = { side: THREE.DoubleSide, shadowSide: THREE.BackSide } as const;
 const std = (color: number, roughness: number, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, ...WALL, ...extra });
 
 export function materials() {
   const foam = noiseCanvas(2048, 2048, [186, 98, 42], 46, (c) => {
@@ -90,12 +92,12 @@ export function materials() {
     steel: std(0x9da2a8, 0.32, 0.9),
     foil: std(0xb4b6ba, 0.38, 0.85, { flatShading: true }),
     gold: std(0xb98a3d, 0.35, 0.85),
-    nozzle: std(0x4d443c, 0.45, 0.75, { side: THREE.DoubleSide }),
+    nozzle: std(0x4d443c, 0.45, 0.75),
     pipe: std(0x8d8479, 0.4, 0.8),
     shield: std(0x4a2c1c, 0.9),
     shell: std(0x9ea2a6, 0.35, 0.55),
     glass: std(0x05070a, 0.08, 0.4),
-    cells: std(0xffffff, 0.28, 0.35, { map: cells, side: THREE.DoubleSide }),
+    cells: std(0xffffff, 0.28, 0.35, { map: cells }),
   };
 }
 export type Mats = ReturnType<typeof materials>;
@@ -373,7 +375,7 @@ export function buildServiceModule(m: Mats) {
     quilt.rotation.y = i;
     g.add(quilt);
   }
-  g.add(lathe([[r, y1], [2.5, y1 + 0.35], [2.51, 79.7]], m.white));
+  g.add(lathe([[r, y1], [2.5, y1 + 0.35], [2.51, 79.7]], m.white), lathe([[0, 79.3], [2.5, 79.66]], m.dark));
   // Radiator panels around the barrel.
   for (let i = 0; i < 6; i++) {
     const p = mesh(new THREE.CylinderGeometry(r + 0.05, r + 0.05, 2, 12, 1, true, (i / 6) * Math.PI * 2 + 0.06, Math.PI / 3 - 0.12), m.paint, 77.8);

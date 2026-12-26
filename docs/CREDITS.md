@@ -141,6 +141,7 @@ Every local file in `public/` is documented below with its author, license, and 
 | `saturn_v.glb`                  | 3D Model     | NASA 3D Resources                    | Public Domain | https://github.com/nasa/NASA-3D-Resources                                                |
 | `sls_block1.glb`                | 3D Model     | NASA / MSFC                          | Public Domain | https://github.com/nasa/NASA-3D-Resources                                                |
 | `artemis2/orion_cm.glb`         | 3D Model     | NASA 3D Resources (Orion crew module) | Public Domain | https://github.com/nasa/NASA-3D-Resources                                                |
+| `artemis2/station.glb` | 3D Model | NASA 3D Resources (International Space Station) | Public Domain | https://github.com/nasa/NASA-3D-Resources |
 | `artemis2/rs25.glb`             | 3D Model     | NASA 3D Resources (nozzle from the SLS Block 1 file) | Public Domain | https://github.com/nasa/NASA-3D-Resources                                                |
 | `artemis2/mobile_launcher.glb`  | 3D Model     | NASA 3D Resources (Mobile Launcher)  | Public Domain | https://github.com/nasa/NASA-3D-Resources                                                |
 | `vab.glb`                       | 3D Model     | NASA 3D Resources                    | Public Domain | https://github.com/nasa/NASA-3D-Resources                                                |

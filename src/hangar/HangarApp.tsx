@@ -151,7 +151,7 @@ export default function HangarApp({ open }: { open: string | null }) {
       if (e.code === 'Space') {
         e.preventDefault();
         setApart((a) => (a > 0.5 ? 0 : 1));
-      } else if (e.code === 'Escape') setPicked(null);
+      } else if (e.code === 'KeyB' || e.code === 'Escape') setPicked(null);
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e)) e.preventDefault(); };
     window.addEventListener('keydown', down);
@@ -246,7 +246,7 @@ export default function HangarApp({ open }: { open: string | null }) {
             <h2>{part.name}</h2>
             <p>{part.text}</p>
             {part.facts && <dl>{part.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-            <button className="af-quiet" onClick={() => setPicked(null)}>Show everything <kbd>Esc</kbd></button>
+            <button className="af-quiet" onClick={() => setPicked(null)}>Show everything <kbd>B</kbd></button>
           </>
         ) : (
           <>

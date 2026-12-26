@@ -186,9 +186,10 @@ function buildStrap(m: Mats, spec: RocketSpec, skin: THREE.Material, plumes: Plu
   plumes.push(p);
   part('b-nozzle');
   const a = deep * 0.8;
+  g.add(disc(r, a, m.dark, false));
   if (spec.id === 'soyuz') g.add(lathe([[r, a], [r, a + 3], [r * 0.72, s.h * 0.55], [r * 0.25, s.h * 0.95], [0, s.h]], skin));
   else {
-    g.add(tube(r, r, a, s.h - r * 3, skin), disc(r, a, m.dark, false));
+    g.add(tube(r, r, a, s.h - r * 3, skin));
     const n = Math.max(3, Math.round(s.h / (r * 5)));
     for (let i = 1; i < n; i++) g.add(ring(r + 0.01, a + ((s.h - r * 3 - a) * i) / n, m.dark, 0.05));
   }
@@ -196,6 +197,41 @@ function buildStrap(m: Mats, spec: RocketSpec, skin: THREE.Material, plumes: Plu
   if (spec.id !== 'soyuz') g.add(lathe([[r, s.h - r * 3], [r * 0.95, s.h - r * 2.3], [r * 0.55, s.h - r * 0.9], [r * 0.2, s.h - r * 0.15], [0, s.h]], m.paint));
   part('b-nose');
   return g;
+}
+
+/** Height of the capsule's docking ring above the foot of its trunk, metres. */
+export const CAPSULE_RING = 7.85;
+/** Crew capsule on its trunk, `h` metres tall. Without a height the nose is swung open and shows the docking ring. */
+export function addCapsule(cap: THREE.Group, part: (name: string) => void, m: Mats, under: number, r: number, h: number | null) {
+  cap.add(tube(under, r, 0, 0.4, m.dark), tube(r, r, 0.4, 4.1, m.paint));
+  cap.add(mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 3.3, 24, 1, true, 0, Math.PI), m.cells, 2.3));
+  // A floor with beams closes the trunk near its foot, a collar joins it to the capsule.
+  cap.add(disc(r, 0.42, m.steel, false), ring(r * 0.5, 0.4, m.dark, 0.05), tube(r * 0.985, r * 0.985, 4.1, 4.6, m.dark));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    cap.add(strut(v(Math.cos(a) * r * 0.5, 0.4, Math.sin(a) * r * 0.5), v(Math.cos(a) * r * 0.97, 0.4, Math.sin(a) * r * 0.97), 0.05, m.dark));
+  }
+  part('trunk');
+  cap.add(lathe([[0, 4.12], [r * 0.7, 4.16], [r, 4.5], [r, 4.7]], m.shield));
+  part('shield');
+  const wall: Array<[number, number]> = [[r, 4.7], [r * 0.97, 5.2], [r * 0.62, 7.2], [r * 0.45, 7.7]];
+  if (h === null) {
+    const lid = lathe([[r * 0.45, 0], [r * 0.2, 0.36], [0, 0.4]], m.paint);
+    lid.position.x = -r * 0.45;
+    const hinge = new THREE.Group();
+    hinge.position.set(r * 0.45, 7.7, 0);
+    hinge.rotation.z = -1.9;
+    hinge.add(lid);
+    cap.add(lathe(wall, m.paint), disc(r * 0.45, 7.7, m.dark), tube(0.8, 0.8, 7.7, CAPSULE_RING, m.steel, 40), ring(0.8, CAPSULE_RING, m.dark, 0.05), hinge);
+  } else cap.add(lathe([...wall, [r * 0.2, h - 0.04], [0, h]], m.paint));
+  for (const a of [-0.5, 0.5]) cap.add(mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.95, 0.6, 8, 1, true, a - 0.16, 0.32), m.glass, 5.85));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const pod = mesh(new THREE.CapsuleGeometry(0.33, 1.2, 6, 12), m.dark, 5.4);
+    pod.position.set(Math.cos(a) * r * 0.96, 5.4, Math.sin(a) * r * 0.96);
+    pod.rotation.set(-Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3);
+    cap.add(pod);
+  }
 }
 
 function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material, crew: THREE.Object3D | null, look: Livery) {
@@ -220,33 +256,15 @@ function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material
     part('satellite');
     for (const s of [0, 1]) {
       const pts = [[under, 0], [r, Math.max(0.6, (r - under) * 1.5)], [r, h * 0.55], [r * 0.82, h * 0.74], [r * 0.5, h * 0.9], [r * 0.2, h * 0.98], [0, h]].map(([x, y]) => new THREE.Vector2(x, y));
-      const half = m.paint.clone();
-      half.side = THREE.DoubleSide;
-      const shell = mesh(new THREE.LatheGeometry(pts, 40, s * Math.PI, Math.PI), half);
+      const shell = mesh(new THREE.LatheGeometry(pts, 40, s * Math.PI, Math.PI), m.paint);
       const foot = Math.max(0.6, (r - under) * 1.5);
       // Each shell carries its own copy, so nothing is torn when they part.
-      label(look, { on: shell, r, y0: foot + 0.3, y1: h * 0.55, color: half.color.getHex() }, [s * Math.PI + Math.PI / 2], { flag: true, emblem: true }, 1.3);
+      label(look, { on: shell, r, y0: foot + 0.3, y1: h * 0.55, color: m.paint.color.getHex() }, [s * Math.PI + Math.PI / 2], { flag: true, emblem: true }, 1.3);
       shed.add(shell);
     }
     off('fairing');
   } else if (kind === 'capsule') {
-    cap.add(tube(under, r, 0, 0.4, m.dark), tube(r, r, 0.4, 4.1, m.paint));
-    cap.add(mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 3.3, 24, 1, true, 0, Math.PI), m.cells, 2.3));
-    part('trunk');
-    cap.add(lathe([[0, 4.12], [r * 0.7, 4.16], [r, 4.5], [r, 4.7]], m.shield));
-    part('shield');
-    cap.add(lathe([[r, 4.7], [r * 0.97, 5.2], [r * 0.62, 7.2], [r * 0.45, 7.7], [r * 0.2, h - 0.04], [0, h]], m.paint));
-    for (const a of [-0.5, 0.5]) {
-      const w = mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.95, 0.6, 8, 1, true, a - 0.16, 0.32), m.glass, 5.85);
-      cap.add(w);
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const pod = mesh(new THREE.CapsuleGeometry(0.33, 1.2, 6, 12), m.dark, 5.4);
-      pod.position.set(Math.cos(a) * r * 0.96, 5.4, Math.sin(a) * r * 0.96);
-      pod.rotation.set(-Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3);
-      cap.add(pod);
-    }
+    addCapsule(cap, part, m, under, r, h);
     part('capsule');
   } else if (kind === 'orion') {
     cap.add(tube(under, 2.05, 0, 1.2, m.white));
@@ -277,9 +295,7 @@ function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material
     }
     cap.add(legs);
     part('lunar');
-    const shell = m.paint.clone();
-    shell.side = THREE.DoubleSide;
-    cap.add(mesh(new THREE.CylinderGeometry(1.95, under, 8.5, 48, 1, true), shell, 4.25));
+    cap.add(mesh(new THREE.CylinderGeometry(1.95, under, 8.5, 48, 1, true), m.paint, 4.25));
     part('adapter');
     cap.add(tube(1.95, 1.95, 8.5, 12.8, m.steel), disc(1.95, 12.8, m.steel));
     const main = bell(1.2, 0.3, 2.6, m.nozzle);

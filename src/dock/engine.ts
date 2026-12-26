@@ -1,32 +1,30 @@
 import { soundSynth } from '../game/audio';
 import { loadSaved, save, type Saved } from '../moon/store';
-import { Docking } from '../sim/dock/docking';
+import { Docking, TO_LANDER, TO_STATION } from '../sim/dock/docking';
 import type { Assist } from '../sim/lunar/mission';
 import { Cabin } from './cabin';
-import { DockScene } from './scene';
+import { DockScene, type Place } from './scene';
 
 const FAST = 4;
-const backdrop = () => Object.assign(new Docking('cadet'), { p: [-7, 0, 0] });
+const MEETING = { dock: TO_LANDER, iss: TO_STATION };
+const backdrop = (place: Place) => Object.assign(new Docking('cadet', MEETING[place]), { p: [-7, 0, 0] });
 
 export class DockEngine extends Cabin<Docking, DockScene> {
-  saved: Saved = loadSaved('dock');
+  saved: Saved;
 
-  constructor(canvas: HTMLCanvasElement, notify: () => void) {
-    super(backdrop(), new DockScene(canvas), notify);
+  constructor(canvas: HTMLCanvasElement, notify: () => void, readonly place: Place) {
+    super(backdrop(place), new DockScene(canvas, place), notify);
+    this.saved = loadSaved(place);
   }
   start(assist: Assist) {
     this.scene.inside = false;
-    this.begin(new Docking(assist));
+    this.begin(new Docking(assist, MEETING[this.place]));
   }
   title() {
-    this.show(backdrop(), 'title');
+    this.show(backdrop(this.place), 'title');
   }
   toggleView() {
     this.scene.inside = !this.scene.inside;
-    this.notify();
-  }
-  toggleSpeed() {
-    this.mission.warp = this.mission.warp > 1 ? 1 : FAST;
     this.notify();
   }
   next(): string | null {
@@ -35,15 +33,20 @@ export class DockEngine extends Cabin<Docking, DockScene> {
     return ({ far: 'Start the approach', hold: 'Go for docking', docked: 'Open the hatch', inside: 'Undock' } as Partial<Record<string, string>>)[step] ?? (warp > 1 ? 'Normal speed' : 'Skip ahead');
   }
   protected hurry() {
-    this.toggleSpeed();
+    this.mission.warp = this.mission.warp > 1 ? 1 : FAST;
   }
   protected ordered() {
-    if (this.mission.step === 'inside') this.pass('Two hours later, the lander’s air, power and engines are checked');
-    if (this.mission.step === 'leave') soundSynth.playStageSep();
+    if (this.mission.step === 'inside') {
+      if (this.place === 'dock') this.pass('Two hours later, the lander’s air, power and engines are checked');
+      else this.pass('Two hours later, you float to the big window');
+    }
+    if (this.mission.step === 'leave') {
+      if (this.place === 'iss') this.pass('Eight days later, the work is done and the capsule is packed');
+      soundSynth.playStageSep();
+    }
   }
   protected key(code: string) {
     if (code === 'KeyC') this.toggleView();
-    if (code === 'KeyN') this.toggleSpeed();
   }
   protected step(dt: number) {
     this.mission.advance(dt, {
@@ -62,6 +65,6 @@ export class DockEngine extends Cabin<Docking, DockScene> {
     const { result, assist } = this.mission;
     if (!result!.success) return;
     this.saved = { ...this.saved, best: { ...this.saved.best, [assist]: Math.max(this.saved.best[assist] ?? 0, result!.score) } };
-    save('dock', this.saved);
+    save(this.place, this.saved);
   }
 }

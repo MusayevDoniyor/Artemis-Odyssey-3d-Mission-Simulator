@@ -40,6 +40,7 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
   return (
     <main className="am-atlas">
       <nav aria-label="Worlds">
+        <a className="am-back" href="/">← All missions</a>
         <h1>Free flight</h1>
         {IDS.map((w) => (
           <button key={w} aria-pressed={w === id} onClick={() => choose(w)}>
@@ -54,7 +55,6 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
           </a>
         ))}
         <a className="am-back" href="?mission=solar">Solar system map</a>
-        <a className="am-back" href="/">All missions</a>
       </nav>
       <div className="am-globe">
         <canvas ref={canvas} aria-label={`Globe of ${world.name}. Click a place to land there.`} />

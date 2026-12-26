@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PhotoButton } from '../game/PhotoBar';
 import type { PhotoCamera } from '../game/photo';
-import { SettingsButton, SoundButton } from '../game/SettingsWindow';
+import { MissionsLink, SettingsButton, SoundButton } from '../game/SettingsWindow';
 
 /** What the shared screens need from an engine. */
 interface Host {
@@ -50,7 +50,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
       <section className="af-time am-sys">
         {warp > 1 && <span className="af-rate">{warp}× time</span>}
         <SoundButton />
-        <button onClick={() => engine.togglePause()}>Pause</button>
+        <button onClick={() => engine.togglePause()}>Pause <kbd>P</kbd></button>
       </section>
       {alert ? <p className="af-log bad" role="alert">{alert}</p>
         : last && engine.logAge < 7 && <p className={`af-log ${last.tone}`} role="status">{last.text}</p>}
@@ -68,6 +68,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
           <PhotoButton photo={engine.scene.photo} />
           <SettingsButton />
           <button className="af-quiet" onClick={leave}>Leave to title</button>
+          <MissionsLink />
         </div>
       )}
     </>

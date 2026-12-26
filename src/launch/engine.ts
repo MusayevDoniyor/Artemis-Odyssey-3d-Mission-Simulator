@@ -5,7 +5,7 @@ import { Launch } from '../sim/rocket/launch';
 import type { RocketSpec } from '../sim/rocket/spec';
 import { RocketScene } from './scene';
 
-const SPEEDS = [1, 2, 4, 10];
+const FAST = 10;
 
 export class LaunchEngine extends Cabin<Launch, RocketScene> {
   private beep = 0;
@@ -24,7 +24,7 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
     const m = this.mission;
     if (m.result) return null;
     if (!m.flying) return m.count === null ? 'Launch' : 'Skip the count';
-    return { boosters: 'Drop the boosters', stage: 'Separate the stage', none: m.warp < SPEEDS[SPEEDS.length - 1] ? 'Skip ahead' : 'Normal speed' }[m.flight.order ?? 'none'];
+    return { boosters: 'Drop the boosters', stage: 'Separate the stage', none: m.warp < FAST ? 'Skip ahead' : 'Normal speed' }[m.flight.order ?? 'none'];
   }
   protected ordered() {
     if (this.mission.flying) soundSynth.playStageSep();
@@ -32,12 +32,7 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
   protected hurry() {
     const m = this.mission;
     if (!m.flying) m.count = Math.min(m.count ?? 0, 1);
-    else m.warp = m.warp < SPEEDS[SPEEDS.length - 1] ? SPEEDS[SPEEDS.length - 1] : 1;
-  }
-  faster() {
-    const m = this.mission;
-    m.warp = SPEEDS[(SPEEDS.indexOf(m.warp) + 1) % SPEEDS.length];
-    this.notify();
+    else m.warp = m.warp < FAST ? FAST : 1;
   }
   toggleAutopilot() {
     this.mission.swapPilot();
@@ -48,7 +43,6 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
     this.notify();
   }
   protected key(code: string) {
-    if (code === 'KeyN') this.faster();
     if (code === 'KeyG') this.toggleAutopilot();
     if (code === 'KeyV') this.toggleFirst();
   }

@@ -75,6 +75,7 @@ export default function FlightApp() {
 /** Every mission, in the order they build on each other. None is locked. */
 const MISSIONS = [
   { key: 'dock', href: '?mission=dock', name: 'Dock in orbit', text: 'Artemis III. Join Orion and a Moon lander above Earth' },
+  { key: 'iss', href: '?mission=iss', name: 'Space station', text: 'Dock a capsule to the ISS and look at Earth from its window' },
   { key: 'moon', href: '?mission=moon', name: 'Land on the Moon', text: 'Artemis IV. Land near the south pole and drive a rover' },
   { key: 'mars', href: '?mission=mars', name: 'Mars', text: 'Land Perseverance and look for signs of old life' },
   { key: 'free', href: '?mission=free', name: 'Free flight', text: 'Go to any world and land where you like' },
@@ -91,28 +92,30 @@ function Title({ engine }: { engine: Engine | null }) {
   const [pilot, setPilot] = useState(false);
   if (pilot) {
     return (
-      <main className="af-title">
-        <h1>Around the Moon</h1>
-        <p className="af-lead">Fly four astronauts around the Moon and bring them home. Real rocket, real distances, real gravity.</p>
-        <div className="af-choices">
-          {checkpoint && (
-            <button className="af-choice af-primary" disabled={!ready} onClick={() => engine!.resume(checkpoint)}>
-              <b>Continue</b>
-              <span>{checkpoint.label}</span>
+      <>
+        <button className="gs-back" onClick={() => setPilot(false)}>← All missions</button>
+        <main className="af-title">
+          <h1>Around the Moon</h1>
+          <p className="af-lead">Fly four astronauts around the Moon and bring them home. Real rocket, real distances, real gravity.</p>
+          <div className="af-choices">
+            {checkpoint && (
+              <button className="af-choice af-primary" disabled={!ready} onClick={() => engine!.resume(checkpoint)}>
+                <b>Continue</b>
+                <span>{checkpoint.label}</span>
+              </button>
+            )}
+            <button className={`af-choice ${checkpoint ? '' : 'af-primary'}`} disabled={!ready} onClick={() => engine!.brief('cadet')}>
+              <b>Cadet</b>
+              <span>Guidance marks, hints, automatic engine cutoff{best.cadet !== undefined && `. Best ${best.cadet}`}</span>
             </button>
-          )}
-          <button className={`af-choice ${checkpoint ? '' : 'af-primary'}`} disabled={!ready} onClick={() => engine!.brief('cadet')}>
-            <b>Cadet</b>
-            <span>Guidance marks, hints, automatic engine cutoff{best.cadet !== undefined && `. Best ${best.cadet}`}</span>
-          </button>
-          <button className="af-choice" disabled={!ready} onClick={() => engine!.brief('engineer')}>
-            <b>Engineer</b>
-            <span>Instruments only. You point, you time, you cut off{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
-          </button>
-        </div>
-        {!ready && !engine?.error && <p className="af-note" role="status">Loading the vehicle…</p>}
-        <div><button className="af-quiet" onClick={() => setPilot(false)}>All missions</button></div>
-      </main>
+            <button className="af-choice" disabled={!ready} onClick={() => engine!.brief('engineer')}>
+              <b>Engineer</b>
+              <span>Instruments only. You point, you time, you cut off{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
+            </button>
+          </div>
+          {!ready && !engine?.error && <p className="af-note" role="status">Loading the vehicle…</p>}
+        </main>
+      </>
     );
   }
   const top = Math.max(best.cadet ?? 0, best.engineer ?? 0);

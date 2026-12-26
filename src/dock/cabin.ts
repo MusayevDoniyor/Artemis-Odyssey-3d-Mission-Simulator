@@ -139,7 +139,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
     if (e.repeat) return;
     this.keys.add(k);
     if (k === 'Space') this.run();
-    else if (k === 'Escape' || k === 'KeyP') this.togglePause();
+    else if (k === 'Escape' || k === 'KeyP' || k === 'KeyO') this.togglePause();
     else if (k === 'ShiftLeft' || k === 'ShiftRight') this.scene.mouse.toggle();
     else this.key(k);
   };

@@ -1,5 +1,5 @@
 import { PhotoButton } from '../game/PhotoBar';
-import { SettingsButton, SoundButton } from '../game/SettingsWindow';
+import { MenuKeys, MissionsLink, SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useState, type ReactNode } from 'react';
 import { clamp, DEG } from '../sim/artemis2/constants';
 import { LANDER, RETURN_PROP, TOUCHDOWN } from '../sim/lunar/lander';
@@ -74,7 +74,7 @@ export function Hud({ engine }: { engine: MoonEngine }) {
       <section className="af-time am-sys">
         {m.warp > 1 && <span className="af-rate">{m.warp}× time</span>}
         <SoundButton />
-        <button onClick={() => engine.togglePause()}>Pause</button>
+        <button onClick={() => engine.togglePause()}>Pause <kbd>P</kbd></button>
       </section>
       {danger ? <p className="af-log bad" role="alert">{danger}</p>
         : last && engine.logAge < 6 && <p className={`af-log ${last.tone}`} role="status">{last.text}</p>}
@@ -112,6 +112,7 @@ export function Hud({ engine }: { engine: MoonEngine }) {
           <PhotoButton photo={engine.scene.photo} />
           <SettingsButton />
           <button className="af-quiet" onClick={() => engine.title()}>{engine.mode === 'free' ? 'Choose another world' : 'Leave to title'}</button>
+          <MissionsLink />
         </div>
       )}
     </>
@@ -184,7 +185,7 @@ export function MoonKeys() {
       <dt><kbd>V</kbd></dt><dd>See through the eyes of the crew, or from behind</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button. Press again to free it</dd>
       <dt>Mouse</dt><dd>Hold a button and drag to look around, wheel to zoom</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Pause</dd>
+      <MenuKeys />
     </dl>
   );
 }

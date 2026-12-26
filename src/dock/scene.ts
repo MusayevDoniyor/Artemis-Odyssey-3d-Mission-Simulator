@@ -4,6 +4,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { buildOrion, makePlume, materials, type Plume } from '../flight/craft';
+import { CAPSULE_RING } from '../hangar/rocket';
 import { roomLight, warm, warmBloom } from '../game/warm';
 import { behind, MouseLook } from '../game/look';
 import { PhotoCamera } from '../game/photo';
@@ -13,19 +14,26 @@ import { clamp, EARTH } from '../sim/artemis2/constants';
 import { ALTITUDE, N, type Docking } from '../sim/dock/docking';
 import { LANDER } from '../sim/lunar/lander';
 import { createEarthSurfaceScatteringMaterial, createPlanetAtmosphereMaterial } from '../three/planetMaps';
+import { buildCupola, loadCapsule, loadStation } from './station';
 
 /** Background scale: one unit is 1,000 km. The craft are drawn in metres with the same viewing direction. */
 const U = 1e-6;
 const RE = EARTH.radius * U;
 const SUN = new THREE.Vector3(-0.42, 0.62, 0.66).normalize();
-/** Distance from Orion's docking ring to the origin of its model. */
-const NOSE = 8.1;
+export type Place = 'dock' | 'iss';
+/** `nose`: from the docking ring to the foot of the model. `jets`: thruster pods behind the ring and beside the axis. All in metres. */
+const CRAFT = {
+  dock: { nose: 8.1, jets: { back: 8, side: 1.9, out: 2.3 } },
+  iss: { nose: CAPSULE_RING, jets: { back: 2.5, side: 1.5, out: 2.1 } },
+};
+/** The window bay hangs here, under the front of the station. */
+const CUPOLA = new THREE.Vector3(9, -8, -3);
 
-/** Orion and the lander above Earth. The camera looks along the orbit, so right on the screen is right for the pilot. */
+/** Two craft above Earth, Orion and a lander or a capsule and the station. The camera looks along the orbit, so right on the screen is right for the pilot. */
 export class DockScene {
   /** Shifts the picture sideways by this share of the width, to leave room for text. */
   offset = 0;
-  /** The view from Orion's docking window instead of from behind. */
+  /** The view from the docking window instead of from behind. */
   inside = false;
   onGraphicsLost: (() => void) | null = null;
   private renderer: THREE.WebGLRenderer;
@@ -37,7 +45,11 @@ export class DockScene {
   private spaceCam = new THREE.PerspectiveCamera(44, 1, 0.001, 60);
   private cam = new THREE.PerspectiveCamera(44, 1, 0.2, 2000);
   private earth = new THREE.Group();
-  private orion = new THREE.Group();
+  /** What the player flies. */
+  private craft = new THREE.Group();
+  private cupola: THREE.Group | null = null;
+  /** Looking out of the station's window. */
+  private aboard = false;
   private jets: Array<{ plume: Plume; axis: number; sign: number }> = [];
   private yaw = 0;
   private pitch = 0.3;
@@ -49,7 +61,7 @@ export class DockScene {
   readonly photo: PhotoCamera;
   private quality: Quality;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private place: Place) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
@@ -75,9 +87,16 @@ export class DockScene {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
-    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 180 });
+    const wide = place === 'iss' ? 64 : 30;
+    if (place === 'iss') {
+      sun.target.position.x = 14;
+      sun.position.x += 14;
+      sun.shadow.normalBias = 0.12;
+      this.near.add(sun.target);
+    }
+    Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 10, far: 180 });
     // Blue light comes up from the sunlit Earth.
-    this.near.add(sun, new THREE.HemisphereLight(0x0a0c12, 0x7fa6d8, 1.1), this.orion);
+    this.near.add(sun, new THREE.HemisphereLight(0x0a0c12, 0x7fa6d8, 1.1), this.craft);
     this.mouse = new MouseLook(canvas);
     this.mouse.onMove = this.onMove;
     let window_ = false;
@@ -93,22 +112,30 @@ export class DockScene {
   }
   async load(): Promise<void> {
     const m = materials();
-    const model = await buildOrion(m);
+    const { nose, jets } = CRAFT[this.place];
+    const [model, station] = await Promise.all(this.place === 'iss' ? [loadCapsule(m), loadStation(m)] : [buildOrion(m), null]);
     if (this.gone) return;
-    model.position.y = -NOSE;
-    this.orion.add(model);
-    // The model's nose points up; here it points along the orbit.
-    this.orion.rotation.z = -Math.PI / 2;
-    const lander = buildLander(m).root;
-    lander.rotation.z = Math.PI / 2;
-    lander.position.x = LANDER.height;
-    this.near.add(lander);
-    // One thruster pair per direction, on the service module. Exhaust leaves against the motion.
+    model.position.y = -nose;
+    this.craft.add(model);
+    // The model's nose points up; here it points at the port.
+    this.craft.rotation.z = -Math.PI / 2;
+    if (station) {
+      this.cupola = buildCupola();
+      this.cupola.position.copy(CUPOLA);
+      this.cupola.visible = false;
+      this.near.add(station, this.cupola);
+    } else {
+      const lander = buildLander(m).root;
+      lander.rotation.z = Math.PI / 2;
+      lander.position.x = LANDER.height;
+      this.near.add(lander);
+    }
+    // One thruster pair per direction. Exhaust leaves against the motion.
     for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
       for (const side of [-1, 1]) {
         const plume = makePlume(0.07, 2.6, 0xffffff, 0xbfd4ff);
         const out = new THREE.Vector3().setComponent(axis, sign);
-        const at = axis === 0 ? new THREE.Vector3(-8 - sign * 0.4, side * 1.9, 0.9) : new THREE.Vector3(-8 + side * 1.4, 0, 0).addScaledVector(out, -2.3);
+        const at = axis === 0 ? new THREE.Vector3(-jets.back - sign * 0.4, side * jets.side, 0.9) : new THREE.Vector3(-jets.back + side * jets.side * 0.74, 0, 0).addScaledVector(out, -jets.out);
         plume.mesh.position.copy(at);
         plume.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);
         this.near.add(plume.mesh);
@@ -203,8 +230,9 @@ export class DockScene {
   };
 
   private onMove = (right: number, down: number) => {
-    this.yaw = clamp(this.yaw + right, -2.4, 1.1);
-    this.pitch = clamp(this.pitch + down, -0.7, 1.2);
+    this.yaw = this.aboard ? this.yaw + right : clamp(this.yaw + right, -2.4, 1.1);
+    // Straight down the map of Earth is too coarse to look at from a window.
+    this.pitch = this.aboard ? clamp(this.pitch + down, -0.2, 0.75) : clamp(this.pitch + down, -0.7, 1.2);
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -214,32 +242,43 @@ export class DockScene {
   update(m: Docking, dt: number, title: boolean) {
     if (this.gone || !this.size.w) return;
     this.clock += dt;
-    this.earth.rotation.set(0.6, 0, 0.9 + (m.time + this.clock * (title ? 6 : 0)) * N);
+    this.earth.rotation.set(0.6, 0, 0.9 + m.meeting.way * (m.time + this.clock * (title || this.aboard ? 6 : 0)) * N);
     const p = new THREE.Vector3(...m.p);
-    this.orion.position.copy(p);
+    this.craft.position.copy(p);
     for (const { plume, axis, sign } of this.jets) {
       plume.mesh.position.copy(p).add(plume.mesh.userData.at as THREE.Vector3);
       plume.set(clamp(m.firing[axis] * sign, 0, 1), 1, this.clock);
     }
-    const window_ = this.inside && !title;
-    this.orion.visible = !window_;
-    if (window_) {
+    const aboard = !!this.cupola && m.step === 'inside' && !title;
+    if (aboard !== this.aboard) {
+      this.aboard = aboard;
+      this.cupola!.visible = aboard;
+      this.yaw = aboard ? 0.5 : 0;
+      this.pitch = aboard ? 0.35 : 0.3;
+    }
+    const window_ = this.inside && !title && !aboard;
+    this.craft.visible = !window_;
+    if (aboard) {
+      this.cam.position.copy(CUPOLA);
+      this.cam.lookAt(CUPOLA.clone().sub(new THREE.Vector3(...behind(this.yaw, this.pitch))));
+    } else if (window_) {
       this.cam.position.copy(p).add(new THREE.Vector3(0.2, 0, 0));
       this.cam.lookAt(this.cam.position.x + 10, this.cam.position.y, this.cam.position.z);
     } else {
-      // From behind Orion and a little to the side, with the lander always in the picture.
-      const back = (title ? 22 : 24 + Math.min(m.gap, 60) * 0.12) * this.zoom * Math.max(1, (1.3 * this.size.h) / this.size.w);
+      // From behind and a little to the side, with the port always in the picture.
+      const far = title && this.place === 'iss';
+      const back = (far ? 52 : title ? 22 : 24 + Math.min(m.gap, 60) * 0.12) * this.zoom * Math.max(1, (1.3 * this.size.h) / this.size.w);
       // Far apart, look along the line between them; close up, look from the side.
       const yaw = title ? 1.05 : clamp(1 - 0.7 * clamp((m.gap - 15) / 45, 0, 1) + this.yaw, -1.4, 1.4);
       const pitch = title ? 0.24 : this.pitch;
-      const mid = new THREE.Vector3(title ? 2 : p.x - 3 + Math.min(m.gap * 0.5, 12), p.y * 0.7, p.z * 0.7);
+      const mid = new THREE.Vector3(far ? 0 : title ? 2 : p.x - 3 + Math.min(m.gap * 0.5, 12), p.y * 0.7, p.z * 0.7);
       this.cam.position.set(...behind(yaw, pitch)).multiplyScalar(back).add(mid).add(new THREE.Vector3(-6, 1, 0));
       this.cam.lookAt(mid);
     }
     const { w, h } = this.size;
     for (const c of [this.cam, this.spaceCam]) {
       c.aspect = w / h;
-      c.fov = window_ ? 40 : 44;
+      c.fov = window_ ? 40 : aboard ? 62 : 44;
       if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h);
       else c.clearViewOffset();
       c.updateProjectionMatrix();

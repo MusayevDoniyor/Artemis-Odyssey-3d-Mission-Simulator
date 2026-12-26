@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bell, disc, lathe, makePlume, mesh, ring, sections, strut, tube, type Mats, type Plume } from '../flight/craft';
+import { WALL, bell, disc, lathe, makePlume, mesh, ring, sections, strut, tube, type Mats, type Plume } from '../flight/craft';
 import { LANDER } from '../sim/lunar/lander';
 
 export interface LanderModel {
@@ -17,11 +17,11 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export function buildLander(m: Mats): LanderModel {
   const root = new THREE.Group();
   const part = sections(root);
-  const blanket = new THREE.MeshStandardMaterial({ color: 0xd9d6cd, roughness: 0.72, metalness: 0.05 });
+  const blanket = new THREE.MeshStandardMaterial({ color: 0xd9d6cd, roughness: 0.72, metalness: 0.05, ...WALL });
   const window = new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.12, metalness: 0.2, emissive: 0xffc27a, emissiveIntensity: 0.35 });
 
   // Engine bay with three engines.
-  root.add(lathe([[2.5, 1.55], [3.1, 1.75], [3.1, 2.5], [2.9, 2.7]], m.foil, 48), disc(2.5, 1.55, m.gold, false));
+  root.add(lathe([[2.5, 1.55], [3.1, 1.75], [3.1, 2.5], [2.9, 2.7]], m.foil, 48), disc(2.5, 1.55, m.gold, false), disc(2.9, 2.69, m.dark));
   const plumes: Plume[] = [];
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
@@ -35,7 +35,7 @@ export function buildLander(m: Mats): LanderModel {
 
   part('engines');
   // Crew cabin: windows ahead (+x), hatch and ladder behind them on the +z side.
-  root.add(tube(3.05, 3.05, 2.7, 6.3, blanket), lathe([[3.05, 6.3], [2.9, 6.7], [2.3, 6.95]], blanket));
+  root.add(tube(3.05, 3.05, 2.7, 6.3, blanket), lathe([[3.05, 6.3], [2.9, 6.7], [2.3, 6.95], [0, 6.79]], blanket), disc(3.05, 2.71, m.dark, false));
   for (const y of [2.7, 4.5, 6.3]) root.add(ring(3.06, y, m.steel, 0.045));
   for (const a of [-0.36, 0.36]) {
     const frame = mesh(new THREE.CylinderGeometry(3.09, 3.09, 1.15, 12, 1, true, Math.PI / 2 - a - 0.23, 0.46), m.dark, 5.3);
@@ -64,7 +64,7 @@ export function buildLander(m: Mats): LanderModel {
   }
   part('oxygen');
   root.add(ring(3.2, 8.75, m.steel, 0.08));
-  root.add(lathe([[2.2, 8.5], [3.1, 8.9], [3.45, 9.6], [3.45, 13.1], [3.1, 13.9], [2.2, 14.5], [1.05, 14.75]], m.white, 72));
+  root.add(lathe([[0, 8.72], [2.2, 8.5], [3.1, 8.9], [3.45, 9.6], [3.45, 13.1], [3.1, 13.9], [2.2, 14.5], [1.05, 14.75]], m.white, 72));
   for (const y of [9.6, 11.35, 13.1]) root.add(ring(3.46, y, m.steel, 0.035));
   part('hydrogen');
   // Radiators and solar panels around the tank.
@@ -74,7 +74,7 @@ export function buildLander(m: Mats): LanderModel {
   }
   part('panels');
   // Docking port, antenna, thruster pods.
-  root.add(tube(1.05, 0.85, 14.7, 15.25, m.steel, 40), tube(0.72, 0.72, 15.2, LANDER.height, m.dark, 40), disc(0.72, 15.5, m.dark));
+  root.add(tube(1.05, 0.85, 14.7, 15.25, m.steel, 40), tube(0.72, 0.72, 15.2, LANDER.height, m.dark, 40), disc(0.72, 15.5, m.dark), disc(0.86, 15.25, m.steel));
   root.add(ring(0.78, LANDER.height, m.steel, 0.06), ring(1.05, 14.75, m.steel, 0.06));
   part('port');
   root.add(strut(v(1.5, 14.4, 1.5), v(2.3, 15.4, 2.3), 0.05, m.steel));

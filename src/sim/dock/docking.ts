@@ -1,7 +1,7 @@
 /**
- * The last 120 metres between Orion and a lander in low Earth orbit. Two craft on nearby orbits do not
- * coast in straight lines past each other: speeding up lifts you, slowing down drops you (Hill's equations).
- * x points along the orbit, toward the lander, y away from Earth, z to the right.
+ * The last metres between two craft in low Earth orbit. Craft on nearby orbits do not coast in straight
+ * lines past each other: speeding up lifts you, slowing down drops you (Hill's equations).
+ * x points toward the port, y away from Earth, z to the right.
  */
 import { clamp, EARTH } from '../artemis2/constants';
 import type { Vec } from '../lunar/lander';
@@ -10,16 +10,37 @@ import type { Assist } from '../lunar/mission';
 export const ALTITUDE = 400_000;
 /** Angular speed of the orbit, rad/s. */
 export const N = Math.sqrt(EARTH.mu / (EARTH.radius + ALTITUDE) ** 3);
-/** Small thrusters move the 25-tonne Orion this gently, m/s². */
-export const PUSH = 0.035;
 export const HOLD = 20;
 /** What the docking ring can catch: closing speed and offset at contact. */
 export const CATCH = { slow: 0.03, fast: 0.15, offset: 0.15 };
 const CRASH = 0.5;
 
+/** Who docks where. */
+export interface Meeting {
+  start: Vec;
+  /** 1 when the port is ahead along the orbit, -1 when the craft waits in front of it and comes back. */
+  way: 1 | -1;
+  /** What the small thrusters do to the craft, m/s². */
+  push: number;
+  close: string;
+  hatch: string;
+}
+/** Orion, 25 tonnes, and a Moon lander. */
+export const TO_LANDER: Meeting = {
+  start: [-120, 3.5, -6], way: 1, push: 0.035,
+  close: 'Closing in. Both craft fly at 7.7 km/s, but between them only the difference counts.',
+  hatch: 'Hatch open. Two of the crew float across into the lander.',
+};
+/** A crew capsule, 12.5 tonnes, and the front port of the International Space Station. */
+export const TO_STATION: Meeting = {
+  start: [-200, 7, -9], way: -1, push: 0.05,
+  close: 'Closing in. The station crosses a whole country every minute, and you cross it together.',
+  hatch: 'Hatch open. The crew of the station pulls you in.',
+};
+
 export type DockStep = 'far' | 'approach' | 'hold' | 'final' | 'latch' | 'docked' | 'inside' | 'leave' | 'done';
 export interface DockInput {
-  /** Toward the lander, right, up: each -1 to 1. */
+  /** Toward the port, right, up: each -1 to 1. */
   ahead: number;
   right: number;
   up: number;
@@ -33,8 +54,8 @@ export interface DockResult {
 
 export class Docking {
   step: DockStep = 'far';
-  /** Orion's docking ring as seen from the lander's: x is minus the distance left. */
-  p: Vec = [-120, 3.5, -6];
+  /** The craft's docking ring as seen from the port: x is minus the distance left. */
+  p: Vec;
   v: Vec = [0, 0, 0];
   /** Thrusters firing now, per axis. */
   firing: Vec = [0, 0, 0];
@@ -48,7 +69,9 @@ export class Docking {
   log: Array<{ text: string; tone: 'info' | 'bad' }> = [];
   private wait = 0;
 
-  constructor(readonly assist: Assist) {}
+  constructor(readonly assist: Assist, readonly meeting: Meeting = TO_LANDER) {
+    this.p = [...meeting.start];
+  }
 
   get gap(): number {
     return Math.max(0, -this.p[0]);
@@ -69,7 +92,7 @@ export class Docking {
     switch (this.step) {
       case 'far':
         this.step = 'approach';
-        this.say('Closing in. Both craft fly at 7.7 km/s, but between them only the difference counts.');
+        this.say(this.meeting.close);
         return true;
       case 'hold':
         this.step = 'final';
@@ -77,7 +100,7 @@ export class Docking {
         return true;
       case 'docked':
         this.step = 'inside';
-        this.say('Hatch open. Two of the crew float across into the lander.');
+        this.say(this.meeting.hatch);
         return true;
       case 'inside':
         this.step = 'leave';
@@ -145,13 +168,14 @@ export class Docking {
   private fire(push: Vec, h: number): void {
     this.firing = push;
     for (let i = 0; i < 3; i++) {
-      this.v[i] += push[i] * PUSH * h;
-      this.spent += Math.abs(push[i]) * PUSH * h;
+      this.v[i] += push[i] * this.meeting.push * h;
+      this.spent += Math.abs(push[i]) * this.meeting.push * h;
     }
   }
   private coast(h: number): void {
     const [x, y, z] = this.v;
-    this.v = [x - 2 * N * y * h, y + (3 * N * N * this.p[1] + 2 * N * x) * h, z - N * N * this.p[2] * h];
+    const turn = 2 * N * this.meeting.way;
+    this.v = [x - turn * y * h, y + (3 * N * N * this.p[1] + turn * x) * h, z - N * N * this.p[2] * h];
     for (let i = 0; i < 3; i++) this.p[i] += this.v[i] * h;
   }
   private touch(): void {

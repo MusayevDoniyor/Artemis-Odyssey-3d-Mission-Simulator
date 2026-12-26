@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { MenuKeys } from '../game/SettingsWindow';
 import { PhotoBar } from '../game/PhotoBar';
 import { useEngine } from '../game/useEngine';
 import '../flight/flight.css';
@@ -51,7 +52,7 @@ function Title({ engine, rocket }: { engine: LaunchEngine | null; rocket: string
         <p className="af-row">{[...ROCKETS.map((r) => [r.id, r.name]), ['own', 'Your own']].filter(([id]) => id !== spec.id).map(([id, name]) => <a key={id} href={`?mission=launch&rocket=${id}`}>{name}</a>)}</p>
       </details>
       <details className="af-tools"><summary>Controls</summary><Keys /></details>
-      <p className="af-note">Masses and thrusts are rounded public figures{spec.id === 'starship' && '; those of Starship are estimates'}. The launch site is NASA’s pad 39B for every rocket. Not a NASA product. <a href="/">All missions</a></p>
+      <p className="af-note">Masses and thrusts are rounded public figures{spec.id === 'starship' && '; those of Starship are estimates'}. The launch site is NASA’s pad 39B for every rocket. Not a NASA product.</p>
     </main>
   );
 }
@@ -63,9 +64,8 @@ function Keys() {
       <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>More, less throttle</dd>
       <dt><kbd>G</kbd></dt><dd>Autopilot on or off</dd>
       <dt><kbd>V</kbd></dt><dd>Camera on the rocket</dd>
-      <dt><kbd>N</kbd></dt><dd>Faster time</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Pause</dd>
+      <MenuKeys />
     </dl>
   );
 }
@@ -103,7 +103,6 @@ function Hud({ engine }: { engine: LaunchEngine }) {
           <button aria-pressed={m.autopilot} onClick={() => engine.toggleAutopilot()}><kbd>G</kbd> Autopilot</button>
           <button aria-pressed={engine.scene.first} onClick={() => engine.toggleFirst()}><kbd>V</kbd> Rocket camera</button>
         </div>
-        <button className="am-extra" onClick={() => engine.faster()}>{m.warp}× time <kbd>N</kbd></button>
       </>
     } />
   );

@@ -20,13 +20,14 @@ Fly around the Moon with Artemis II, land near the lunar south pole, drive Perse
 | :-- | :-- |
 | **Around the Moon** | Artemis II: launch, leave Earth orbit, loop behind the Moon, enter the air at 11 km/s and splash down |
 | **Dock in orbit** | Artemis III: bring Orion to a Moon lander above Earth and join them |
+| **Space station** | Dock a capsule in your colours to the ISS, then look at Earth from its window bay |
 | **Land on the Moon** | Artemis IV: land on Mons Mouton, walk, drill and drive, then fly back to Orion |
 | **Mars** | Ride the heat shield, parachute and rockets down to Jezero, then drill with Perseverance |
 | **Free flight** | Land on the Moon, Mars, Mercury, Venus, Ceres or Pluto, visit the six Apollo landers, or drop a probe into Jupiter, Saturn, Uranus or Neptune |
 | **Hangar** | Paint any rocket, the rovers and the space suit with any of 250 flags, your words and colours. Build your own and launch it. Take rockets, spacecraft, rovers and a space suit apart |
 | **Solar system** | See every planet where it is today and fly to it |
 
-The four missions have two levels. **Cadet** gives the flying to the computer and the decisions to you. **Engineer** gives you the controls.
+The first five have two levels. **Cadet** gives the flying to the computer and the decisions to you. **Engineer** gives you the controls.
 
 <table>
   <tr>
@@ -56,16 +57,16 @@ Each mission lists its own keys under **Controls**. The most useful ones:
 
 | Where | Keys |
 | :-- | :-- |
-| Everywhere | `SPACE` next order or skip ahead · `Shift` look with the mouse, press again to free it · drag to look around · wheel to zoom · `Esc` pause |
+| Everywhere | `SPACE` next order or skip ahead · `Shift` look with the mouse, press again to free it · drag to look around · wheel to zoom · `P` pause · `O` settings, also in full screen |
 | Launch | `A` `D` tilt · `W` `S` throttle · `G` autopilot |
 | Artemis II in space | `M` swap map and spacecraft · `N` next event · `,` `.` slower, faster time |
-| Docking | `W` `S` closer, back · `A` `D` left, right · `R` `F` up, down · `C` docking camera |
+| Docking, both missions | `W` `S` closer, back · `A` `D` left, right · `R` `F` up, down · `C` docking camera |
 | Landing | `W` `A` `S` `D` move the landing ring or the craft · `R` `F` slower, faster descent · `G` the computer or you |
 | On foot | `W` `A` `S` `D` walk · `J` jump · `E` get on or off the rover · `V` first person · `F` helmet lamp |
 | Rovers | `W` `A` `S` `D` drive · `F` headlights · `C` height · `1` to `4` drive, crab, spin, crawl or walk · `Q` walking robot in free flight |
 | Crew rover | `R` full power · `T` race |
 
-**Settings** are on every title page and in the pause window: music, effects, picture quality, frame counter, camera shake, mouse speed and direction, full screen. If the game stutters, choose Low quality.
+**Settings** open with `O` anywhere, or from every title page and the pause window: music, effects, picture quality, frame counter, camera shake, mouse speed and direction, full screen. If the game stutters, choose Low quality.
 
 **Take a photo** in the pause window frees the camera: fly around the scene and save the picture without the panels.
 
@@ -109,7 +110,7 @@ React 19, TypeScript, Three.js and Vite.
 src/
 ├── sim/        Physics and mission rules: no React, no Three.js
 ├── flight/     Artemis II
-├── dock/       Docking, and the parts shared by the short missions
+├── dock/       Docking to a lander and to the ISS, and the parts shared by the short missions
 ├── moon/       Moon, Mars and free flight: ground, rovers, suit
 ├── dive/       Probes into the giant planets
 ├── launch/     Launching any rocket from the hangar
@@ -146,7 +147,7 @@ Artemis Odyssey began as an entry for the NASA Space Apps Challenge: a four-miss
 | Rockets to fly | SLS | SLS, Saturn V, Falcon 9, Soyuz 2, Starship and your own |
 | Look | Blue control room | Black plates, white lines, one orange signal |
 
-Only in the earlier game: the TDRS, JWST, Voyager, VIPER and ISS exhibits, the astronaut notebook, achievements, and live NASA space weather (DONKI) and biology (OSDR) data.
+Only in the earlier game: the TDRS, JWST, Voyager, VIPER and ISS exhibits, with their fact sheets, the astronaut notebook, achievements, and live NASA space weather (DONKI) and biology (OSDR) data.
 
 On the live site the earlier game runs without its live data, because that needs `server.ts`. With `npm run dev` the data works. It now plays the music of the new game.
 

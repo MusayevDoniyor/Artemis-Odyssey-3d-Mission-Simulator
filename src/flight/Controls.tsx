@@ -1,3 +1,5 @@
+import { MenuKeys } from '../game/SettingsWindow';
+
 export function Controls() {
   return (
     <dl className="af-keys">
@@ -10,7 +12,7 @@ export function Controls() {
       <dt><kbd>G</kbd></dt><dd>Autopilot during launch</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button. Press again to free it</dd>
       <dt>Mouse</dt><dd>Hold a button and drag to look around, wheel to zoom</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Pause</dd>
+      <MenuKeys />
     </dl>
   );
 }

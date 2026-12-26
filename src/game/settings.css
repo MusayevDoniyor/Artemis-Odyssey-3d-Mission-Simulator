@@ -1,5 +1,5 @@
 /* The settings window. It lies above every page, so it brings its own colours. */
-.gs, .gs-corner, .gs-fps {
+.gs, .gs-corner, .gs-back, .gs-fps {
   --line: #f2f0ea;
   --dim: #b4b1a9;
   --rule: rgba(242, 240, 234, 0.26);
@@ -18,9 +18,9 @@
 .gs input[type='range'] { width: 45%; accent-color: var(--signal); cursor: pointer; }
 .gs input[type='checkbox'] { appearance: none; width: 42px; height: 22px; border: 1px solid var(--dim); background: linear-gradient(var(--dim), var(--dim)) 3px 50% / 14px 14px no-repeat; cursor: pointer; }
 .gs input[type='checkbox']:checked { border-color: var(--signal); background: var(--signal) linear-gradient(#000, #000) calc(100% - 3px) 50% / 14px 14px no-repeat; }
-.gs button, .gs-corner button { font: inherit; color: inherit; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--rule); min-height: 38px; padding: 5px 13px; cursor: pointer; }
-.gs button:hover, .gs-corner button:hover { border-color: var(--line); }
-.gs :focus-visible, .gs-corner button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.gs button, .gs-corner button, .gs-back { font: inherit; color: inherit; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--rule); min-height: 38px; padding: 5px 13px; cursor: pointer; }
+.gs button:hover, .gs-corner button:hover, .gs-back:hover { border-color: var(--line); }
+.gs :focus-visible, .gs-corner button:focus-visible, .gs-back:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .gs button[aria-pressed='true'] { background: var(--line); color: #000; border-color: var(--line); }
 .gs .gs-go { background: var(--signal); border-color: var(--signal); color: #000; font-weight: 700; }
 .gs-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
@@ -29,7 +29,11 @@
 .gs-credit { font-size: 12px !important; }
 .gs-credit a { color: var(--line); }
 .gs-corner { position: fixed; z-index: 7; top: 24px; right: 24px; }
+.gs-back { position: fixed; z-index: 7; top: 24px; left: 24px; display: inline-flex; align-items: center; text-decoration: none; }
+.gs-back.gs-legacy { z-index: 99; top: auto; left: auto; right: 12px; bottom: 12px; }
+.gs kbd, .gs-corner kbd { font: 500 11px 'JetBrains Mono', monospace; border: 1px solid currentColor; padding: 1px 5px; margin-left: 4px; opacity: 0.8; }
 /* Missions have it in the pause window, the hangar and the map in their lists. */
-body:has(.af-time, .af-debrief, .ha, .so, .am-curtain, .af-photo) .gs-corner { display: none; }
+body:has(.af-time, .af-debrief, .ha, .so, .am-curtain, .af-photo) .gs-corner,
+body:has(.af-time, .ha, .so, .am-atlas, .am-curtain, .af-photo) .gs-back { display: none; }
 .gs-fps { position: fixed; z-index: 9; left: 4px; top: 2px; font: 500 12px 'JetBrains Mono', monospace; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
-@media (max-width: 900px) { .gs-corner { top: 12px; right: 12px; } }
+@media (max-width: 900px) { .gs-corner { top: 12px; right: 12px; } .gs-back { top: 12px; left: 12px; } }

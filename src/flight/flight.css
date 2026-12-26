@@ -78,6 +78,8 @@
 .af .af-primary { background: var(--signal); color: #000; text-shadow: none; }
 .af .af-primary:hover:not(:disabled) { background: #ff8a45; }
 .af-title .af-note { color: var(--line); }
+/* The way back stands above every title but the first. */
+body:has(.gs-back) .af-title { top: calc(50% + 30px); max-height: calc(100vh - 76px); }
 
 /* Briefing */
 .af-sheet { position: absolute; inset: 0; z-index: 4; overflow: auto; background: #000; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: clamp(32px, 6vw, 96px); align-content: safe center; padding: 40px clamp(24px, 7vw, 120px); }
@@ -171,7 +173,7 @@
 .af-togo b { font-size: 22px; }
 .af-burn .af-action { min-height: 44px; }
 .af-label { position: absolute; z-index: 2; transform: translate(-50%, 12px); font-size: 12px; pointer-events: none; padding-top: 3px; border-top: 1px solid var(--line); }
-.af-pause { position: absolute; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.82); display: grid; gap: 12px; place-content: center; justify-items: stretch; text-align: center; }
+.af-pause { position: absolute; inset: 0; z-index: 8; overflow-y: auto; padding-block: 16px; background: rgba(0, 0, 0, 0.82); display: grid; gap: 12px; place-content: safe center; justify-items: stretch; text-align: center; }
 
 .af-debrief { position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: min(480px, 100vw); overflow-y: auto; background: rgba(0, 0, 0, 0.9); border-left: 1px solid var(--rule); padding: 48px 36px; display: grid; gap: 20px; align-content: safe center; outline: none; }
 .af-debrief h2 { font-size: 40px; letter-spacing: -0.03em; }
@@ -232,3 +234,7 @@
 .af-photo { position: absolute; z-index: 3; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 14px; background: var(--plate); }
 .af-photo p { font-size: 14px; }
 .af-photo p:empty { display: none; }
+
+/* Links that stand among buttons */
+.af .af-pause a { display: grid; place-items: center; min-height: 42px; border: 1px solid var(--rule); text-decoration: none; }
+.af .af-pause a:hover { border-color: var(--line); }

@@ -36,10 +36,6 @@ export class DiveEngine extends Cabin<Dive, DiveScene> {
   risk() {
     if (this.mission.release()) this.notify();
   }
-  toggleSpeed() {
-    this.fast = !this.fast;
-    this.notify();
-  }
   next(): string | null {
     const m = this.mission;
     switch (m.step) {
@@ -65,7 +61,6 @@ export class DiveEngine extends Cabin<Dive, DiveScene> {
     if (code === 'KeyD' || code === 'ArrowRight') this.steer(1);
     if (code === 'KeyF' && !this.mission.plan.ok) this.risk();
     if (code === 'KeyF') this.cut();
-    if (code === 'KeyN') this.toggleSpeed();
   }
   protected step(dt: number) {
     const m = this.mission;

@@ -84,7 +84,7 @@ export default function SolarApp({ open }: { open: string | null }) {
         if (!e.repeat) step(1);
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') step(1);
       else if (e.code === 'ArrowLeft' || e.code === 'KeyA') step(-1);
-      else if (e.code === 'Escape') setId(null);
+      else if (e.code === 'KeyB' || e.code === 'Escape') setId(null);
     };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') e.preventDefault(); };
     window.addEventListener('keydown', down);
@@ -109,7 +109,7 @@ export default function SolarApp({ open }: { open: string | null }) {
       <nav className="so-list" aria-label="Worlds">
         <a href="/">← All missions</a>
         <SettingsButton />
-        <button aria-pressed={id === null} onClick={() => setId(null)}>Whole system</button>
+        <button aria-pressed={id === null} onClick={() => setId(null)}>Whole system <kbd>B</kbd></button>
         {BODIES.map((b) => <button key={b} aria-pressed={b === id} onClick={() => setId(b)}>{bodyOf(b).name}</button>)}
       </nav>
       <aside className="so-card">{id ? <Card id={id} time={time} /> : (

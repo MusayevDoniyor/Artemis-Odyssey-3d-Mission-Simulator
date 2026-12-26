@@ -313,7 +313,7 @@ export class MoonEngine {
     const add = (label: string, key: string, run: () => void, ready = false) => list.push({ label, key, run, ready });
     const faster = () => add(m.warp > 1 ? 'Normal time' : `${FAST}× time`, 'N', () => { m.warp = m.warp > 1 ? 1 : FAST; }, m.warp > 1);
     if (m.step === 'approach') add(m.pilot === 'auto' ? 'Fly by hand' : 'Let the computer land', 'G', () => m.swapPilot());
-    if (m.step === 'approach' && m.pilot === 'auto' && m.clearance > SLOW_BELOW) faster();
+    if (m.step === 'approach' && m.pilot === 'auto' && m.clearance > SLOW_BELOW && this.next()?.ready) faster();
     if (m.step === 'surface' && s && !s.busy) {
       if (s.other && !s.remote) add('Drive the robot', 'Q', () => s.swap());
       if (this.mode !== 'free' && s.spec.crewed && s.goal?.id !== 'rover' && s.intent.kind !== 'leave' && s.intent.kind !== 'ride' && (s.riding || s.nearRover)) add(s.riding ? 'Get off' : 'Get on', 'E', () => s.mount());
@@ -409,7 +409,7 @@ export class MoonEngine {
     const next = this.next();
     const extra = this.extras().find((o) => `Key${o.key}` === k);
     const digit = /^Digit([1-4])$/.exec(k);
-    if (k === 'Escape' || k === 'KeyP') this.togglePause();
+    if (k === 'Escape' || k === 'KeyP' || k === 'KeyO') this.togglePause();
     else if (s?.alert && (k === 'Space' || digit)) this.decide(digit ? Math.min(2, Number(digit[1]) - 1) : 0);
     else if (digit) this.setMode(Number(digit[1]) - 1);
     else if (next && (next.key === k || `Key${next.key}` === k)) this.run();

@@ -4,7 +4,8 @@ import type { GiantId } from '../sim/world/giants';
 import type { WorldId } from '../sim/world/worlds';
 
 export type Mode = 'moon' | 'mars' | 'free';
-const key = (mode: Mode | 'dock' | 'dive') => `artemisWorlds.${mode}.v2`;
+export type Short = 'dock' | 'iss' | 'dive';
+const key = (mode: Mode | Short) => `artemisWorlds.${mode}.v2`;
 
 export interface Checkpoint {
   label: string;
@@ -22,7 +23,7 @@ export interface Saved {
   notes: string[];
 }
 
-export function loadSaved(mode: Mode | 'dock' | 'dive'): Saved {
+export function loadSaved(mode: Mode | Short): Saved {
   try {
     const raw = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Partial<Saved> | null;
     if (raw && typeof raw.best === 'object') return { best: raw.best ?? {}, checkpoint: raw.checkpoint ?? null, visited: raw.visited ?? [], laps: raw.laps ?? {}, notes: raw.notes ?? [] };
@@ -32,7 +33,7 @@ export function loadSaved(mode: Mode | 'dock' | 'dive'): Saved {
   return { best: {}, checkpoint: null, visited: [], laps: {}, notes: [] };
 }
 
-export function save(mode: Mode | 'dock' | 'dive', next: Saved): void {
+export function save(mode: Mode | Short, next: Saved): void {
   try {
     localStorage.setItem(key(mode), JSON.stringify(next));
   } catch {
