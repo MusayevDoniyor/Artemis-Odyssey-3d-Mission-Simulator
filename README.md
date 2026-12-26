@@ -10,7 +10,7 @@
 
 </div>
 
-Fly around the Moon with Artemis II, land near the lunar south pole, drive Perseverance in Jezero crater, or pick any world and go there. No install and no account. Progress is saved in your browser.
+Fly around the Moon with Artemis II, land near the lunar south pole, drive Perseverance in Jezero crater, or pick any world and go there. No install and no account. Progress is saved in your browser. It needs a computer: phones get a short page with a link to send.
 
 **One key is enough to start: `SPACE` does the next thing.** An orange button means "do this now".
 
@@ -23,7 +23,7 @@ Fly around the Moon with Artemis II, land near the lunar south pole, drive Perse
 | **Land on the Moon** | Artemis IV: land on Mons Mouton, walk, drill and drive, then fly back to Orion |
 | **Mars** | Ride the heat shield, parachute and rockets down to Jezero, then drill with Perseverance |
 | **Free flight** | Land on the Moon, Mars, Mercury, Venus, Ceres or Pluto, visit the six Apollo landers, or drop a probe into Jupiter, Saturn, Uranus or Neptune |
-| **Hangar** | Take rockets, spacecraft, an Apollo lander, rovers and a space suit apart. Build your own rocket and launch it |
+| **Hangar** | Paint any rocket with your flag, words, colours and patterns. Build your own and launch it. Take rockets, spacecraft, rovers and a space suit apart |
 | **Solar system** | See every planet where it is today and fly to it |
 
 The four missions have two levels. **Cadet** gives the flying to the computer and the decisions to you. **Engineer** gives you the controls.
@@ -44,6 +44,9 @@ The four missions have two levels. **Cadet** gives the flying to the computer an
   <tr>
     <td><img src="docs/images/saturn.webp" alt="A probe on its way to Saturn" /><br />A probe on its way to Saturn</td>
     <td><img src="docs/images/solar-system.webp" alt="Map of the solar system" /><br />The solar system today</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/paint.webp" alt="A rocket in the hangar with the flag and name of Uzbekistan" /><br />Your flag and words on a rocket</td>
   </tr>
 </table>
 

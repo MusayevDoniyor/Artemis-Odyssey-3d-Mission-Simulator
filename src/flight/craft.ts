@@ -1,3 +1,5 @@
+import { loadLivery, type Livery } from '../hangar/livery';
+import { coat, label, letters, pattern, type Skin } from '../hangar/paint';
 import { buildCanopy, ringsOf, type Cloth } from './parachute';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -48,10 +50,6 @@ export function materials() {
     for (const y of [180, 420, 640, 960, 1180, 1400, 1620, 1840]) c.fillRect(0, y, 2048, 5);
     c.fillStyle = 'rgba(120,58,24,0.28)';
     c.fillRect(0, 640, 2048, 230);
-    c.fillStyle = '#f4f1ea';
-    c.font = '700 150px "Plus Jakarta Sans", sans-serif';
-    c.textAlign = 'center';
-    for (const x of [512, 1536]) ['U', 'S', 'A'].forEach((l, i) => c.fillText(l, x, 1080 + i * 150));
   });
   const booster = noiseCanvas(512, 1024, [232, 230, 224], 16, (c) => {
     c.scale(0.5, 0.5);
@@ -256,10 +254,32 @@ function buildBooster(m: Mats, side: 1 | -1) {
   return { group: g, plume };
 }
 
-function buildCore(m: Mats, rs25: THREE.Object3D) {
+/** Repaints the materials of the rocket the way the player chose in the hangar. The foam keeps its rough surface. */
+function repaint(m: Mats, look: Livery): Mats {
+  if (look.body >= 0) {
+    m.foam.map = null;
+    m.intertank.color.setHex(look.body).multiplyScalar(0.8);
+  }
+  coat(m.foam, look.body, look.finish);
+  coat(m.booster, look.booster, look.finish);
+  coat(m.paint, look.nose, 'original');
+  return m;
+}
+const FOAM = 0xba622a;
+
+function buildCore(m: Mats, rs25: THREE.Object3D, look: Livery) {
   const g = new THREE.Group();
   const R = DIM.coreR;
-  g.add(tube(R, R, DIM.coreBase, DIM.coreTop - 0.4, m.foam, 96));
+  const wall = tube(R, R, DIM.coreBase, DIM.coreTop - 0.4, m.foam, 96);
+  g.add(wall);
+  const color = look.body < 0 ? FOAM : look.body;
+  const low: Skin = { on: wall, r: R, y0: 8, y1: 38.6, color };
+  const high: Skin = { on: wall, r: R, y0: 46.6, y1: DIM.coreTop - 1, color };
+  pattern(look, low, false);
+  pattern(look, high, true);
+  // The strip between a booster and a feed line that the cameras see, and the same on the far side.
+  label(look, low, [0.9, -2.36], { text: look.text }, 0.85);
+  label(look, high, [0.6, -2.4], { flag: true, emblem: true }, 1.4);
   g.add(lathe([[R, DIM.coreTop - 0.4], [R + 0.05, DIM.coreTop - 0.2], [R, DIM.coreTop]], m.paint));
   // Corrugated intertank.
   const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 6.4, 6), m.intertank, 128);
@@ -307,10 +327,10 @@ function buildCore(m: Mats, rs25: THREE.Object3D) {
 }
 
 /** Interim Cryogenic Propulsion Stage, separable from the core. */
-function buildUpper(m: Mats) {
+function buildUpper(m: Mats, skin: THREE.Material) {
   const g = new THREE.Group();
-  g.add(tube(2.55, 2.55, 69.2, DIM.upperTop, m.foam));
-  g.add(lathe([[2.55, 69.2], [2.2, 68.5], [1.2, 68], [0, 67.9]], m.foam));
+  g.add(tube(2.55, 2.55, 69.2, DIM.upperTop, skin));
+  g.add(lathe([[2.55, 69.2], [2.2, 68.5], [1.2, 68], [0, 67.9]], skin));
   g.add(lathe([[1.62, 65.4], [1.62, 67.4], [1.2, 68]], m.paint), disc(1.62, 65.4, m.dark, false));
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -512,8 +532,10 @@ export async function buildOrion(m: Mats): Promise<THREE.Group> {
 export async function buildCraft(): Promise<Craft> {
   const loader = getSharedGLTFLoader();
   const load = async (name: string) => (await loader.loadAsync(`/assets/artemis2/${name}.glb`)).scene;
-  const [crew, rs25, launcher] = await Promise.all([load('orion_cm'), load('rs25'), load('mobile_launcher')]);
-  const m = materials();
+  const [crew, rs25, launcher] = await Promise.all([load('orion_cm'), load('rs25'), load('mobile_launcher'), letters()]);
+  const look = loadLivery('sls');
+  const m = repaint(materials(), look);
+  const cone = coat(m.white.clone(), look.upper, look.finish);
   const swap = (root: THREE.Object3D, pick: (name: string) => THREE.Material | null) =>
     root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -534,9 +556,9 @@ export async function buildCraft(): Promise<Craft> {
 
   const root = new THREE.Group();
   const boosters = ([1, -1] as const).map((s) => buildBooster(m, s));
-  const core = buildCore(m, rs25);
-  const lvsa = lathe([[DIM.coreR, DIM.coreTop], [2.72, DIM.lvsaTop - 0.4], [2.62, DIM.lvsaTop]], m.white, 96);
-  const upper = buildUpper(m);
+  const core = buildCore(m, rs25, look);
+  const lvsa = lathe([[DIM.coreR, DIM.coreTop], [2.72, DIM.lvsaTop - 0.4], [2.62, DIM.lvsaTop]], cone, 96);
+  const upper = buildUpper(m, look.upper < 0 ? m.foam : cone);
   const service = buildServiceModule(m);
   const las = buildAbortTower(m);
   // Drogues: 23 feet of ribbons. Mains: 116 feet of rings and sails, 265 feet from the capsule to the crown.

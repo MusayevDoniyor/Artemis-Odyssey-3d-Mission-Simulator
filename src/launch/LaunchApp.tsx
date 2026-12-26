@@ -37,13 +37,13 @@ function Title({ engine, rocket }: { engine: LaunchEngine | null; rocket: string
   const weak = thrustToWeight(spec) < 1.02;
   return (
     <main className="af-title">
-      <h1>{spec.id === 'own' ? 'Launch your rocket' : `Launch ${spec.name}`}</h1>
+      <h1>{spec.name === 'Your rocket' ? 'Launch your rocket' : `Launch ${spec.name}`}</h1>
       <p className="af-lead">{num(liftoffMass(spec) / 1000)} tonnes on the pad, {num(spec.load.mass / 1000, 1)} of them to orbit. The rest is there to get it moving.</p>
       <div className="af-choices">
         <button className="af-choice af-primary" disabled={!engine?.ready || weak} onClick={() => engine!.start()}>
           <b>Go to the pad</b><span>{weak ? FAILED.weak : `Push is ${num(thrustToWeight(spec), 2)} times its weight${best !== undefined ? `. Best ${best}` : ''}`}</span>
         </button>
-        <a className="af-choice" href={`?mission=hangar&open=${spec.id}`}><b>Hangar</b><span>Take it apart, or build your own</span></a>
+        <a className="af-choice" href={`?mission=hangar&open=${spec.id}`}><b>Hangar</b><span>Paint it, take it apart, or build your own</span></a>
       </div>
       {!engine?.ready && !engine?.error && <p className="af-note" role="status">Rolling the rocket out…</p>}
       <details className="af-tools"><summary>Other rockets</summary>

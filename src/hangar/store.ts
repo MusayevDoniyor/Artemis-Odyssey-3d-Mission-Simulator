@@ -1,3 +1,4 @@
+import { loadLivery } from './livery';
 import { build, ENGINES, FIRST_DESIGN, LOADS, PAINTS, ROCKETS, TANKS, UPPER_TANKS, UPPERS, type Design, type RocketSpec } from '../sim/rocket/spec';
 
 const KEY = 'artemisWorlds.design.v1';
@@ -24,7 +25,7 @@ export function saveDesign(d: Design): void {
 }
 /** A rocket by the name used in links; `own` is the player's design. */
 export function rocketById(id: string | null): RocketSpec {
-  return id === 'own' ? build(loadDesign()) : ROCKETS.find((r) => r.id === id) ?? ROCKETS[2];
+  return id === 'own' ? { ...build(loadDesign()), name: loadLivery('own').name || 'Your rocket' } : ROCKETS.find((r) => r.id === id) ?? ROCKETS[2];
 }
 
 const BEST = 'artemisWorlds.launch.v1';

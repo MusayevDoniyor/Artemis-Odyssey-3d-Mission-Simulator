@@ -15,6 +15,7 @@ import { WORLDS, type World } from '../sim/world/worlds';
 import { buildEntry, type EntryModel } from './entry';
 import { buildLander, type LanderModel } from './lander';
 import { LOOKS, type Look } from './looks';
+import { loadLivery } from '../hangar/livery';
 import { buildArray, buildBags, buildDust, buildFlag, buildGate, buildPrints, buildRock, buildTracks, buildTubes, buildMound, PRINTS, Spray, TRACKS } from './props';
 import { loadApollo } from './apollo';
 import { buildCrewRover, buildStrider, dressPerseverance, type RoverModel, type Work } from './rovers';
@@ -158,7 +159,7 @@ export class MoonScene {
     }
     this.me = rigSuit(suit.scene);
     this.rock = buildRock();
-    this.flag = buildFlag(m.steel);
+    this.flag = buildFlag(m.steel, loadLivery('sls').flag);
     this.dust = buildDust();
     this.prints = buildPrints();
     this.tracks = buildTracks();

@@ -8,6 +8,7 @@ import { buildCrewRover, buildStrider, splitWheels } from '../moon/rovers';
 import { flatGround } from '../sim/lunar/ground';
 import { CREW_ROVER, parkRover, STRIDER } from '../sim/world/rover';
 import type { RocketSpec, Stage } from '../sim/rocket/spec';
+import type { Livery } from './livery';
 import { buildRocket } from './rocket';
 
 /** Metres each piece moves when the model is fully apart: up, away from the middle line, and forward (+x) . */
@@ -131,8 +132,8 @@ export function rocketInfo(spec: RocketSpec): Record<string, Info> {
   }
   return info;
 }
-export const rocketExhibit = (m: Mats, spec: RocketSpec, crew: THREE.Object3D | null): Exhibit => {
-  const { root } = buildRocket(m, spec, crew);
+export const rocketExhibit = (m: Mats, spec: RocketSpec, crew: THREE.Object3D | null, look: Livery): Exhibit => {
+  const { root } = buildRocket(m, spec, crew, look);
   return { root, parts: gather(root, rocketInfo(spec)), columns: true };
 };
 

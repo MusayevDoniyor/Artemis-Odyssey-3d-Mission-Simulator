@@ -5,8 +5,11 @@ import { soundSynth } from '../game/audio';
 import { SettingsButton } from '../game/SettingsWindow';
 import { loadCrewModule, materials, type Mats } from '../flight/craft';
 import { getSharedGLTFLoader } from '../flight/loader';
-import { build, deltaV, ENGINES, heightOf, liftoffMass, LOADS, PAINTS, ROCKETS, TANKS, thrustToWeight, UPPER_TANKS, UPPERS, type Design, type RocketSpec } from '../sim/rocket/spec';
+import { build, deltaV, ENGINES, heightOf, liftoffMass, LOADS, ROCKETS, TANKS, thrustToWeight, UPPER_TANKS, UPPERS, type Design, type RocketSpec } from '../sim/rocket/spec';
 import { apolloExhibit, crewRoverExhibit, landerExhibit, orionExhibit, perseveranceExhibit, probeExhibit, rocketExhibit, striderExhibit, suitExhibit, type Exhibit } from './exhibits';
+import { loadLivery, saveLivery, type Livery } from './livery';
+import { freeModel, letters } from './paint';
+import { Paintshop } from './Paintshop';
 import { HangarScene } from './scene';
 import { loadDesign, saveDesign } from './store';
 import './hangar.css';
@@ -16,7 +19,7 @@ interface Item {
   name: string;
   about: string;
   group: string;
-  make: (k: Kit) => Exhibit | Promise<Exhibit>;
+  make?: (k: Kit) => Exhibit | Promise<Exhibit>;
   spec?: RocketSpec;
   /** Page where this thing is used. */
   play?: [string, string];
@@ -27,7 +30,7 @@ interface Kit {
   suit: THREE.Object3D;
 }
 const ITEMS: Item[] = [
-  ...ROCKETS.map((r): Item => ({ id: r.id, name: r.name, about: r.about, group: 'Rockets', spec: r, make: (k) => rocketExhibit(k.m, r, k.crew) })),
+  ...ROCKETS.map((r): Item => ({ id: r.id, name: r.name, about: r.about, group: 'Rockets', spec: r })),
   { id: 'orion', name: 'Orion', about: 'Carries four people to the Moon and back.', group: 'Spacecraft', make: (k) => orionExhibit(k.m), play: ['Fly Orion', '/'] },
   { id: 'lander', name: 'Moon lander', about: 'Sixteen metres tall. Drawn after the published size and layout of Blue Moon Mark 2.', group: 'Spacecraft', make: (k) => landerExhibit(k.m), play: ['Land it', '?mission=moon'] },
   { id: 'apollo', name: 'Apollo lander', about: 'It put twelve people on the Moon between 1969 and 1972. Model by NASA.', group: 'Spacecraft', make: () => apolloExhibit(), play: ['Visit Eagle', '?mission=free&world=moon'] },
@@ -37,6 +40,7 @@ const ITEMS: Item[] = [
   { id: 'perseverance', name: 'Perseverance', about: 'A robot geologist, on Mars since February 2021. Model by NASA.', group: 'Rovers', make: () => perseveranceExhibit(), play: ['Drive it', '?mission=mars'] },
   { id: 'suit', name: 'Space suit', about: 'A spacecraft for one person. Model of the Z-2 test suit by NASA.', group: 'People', make: (k) => suitExhibit(k.suit), play: ['Walk in it', '?mission=moon'] },
 ];
+const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement && ['text', 'search'].includes(e.target.type);
 const num = (v: number, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 /** Speed a rocket needs, with what gravity and air take away. */
 const NEED = 9_400;
@@ -51,12 +55,17 @@ export default function HangarApp({ open }: { open: string | null }) {
   const [apart, setApart] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [design, setDesign] = useState(loadDesign);
+  const [looks, setLooks] = useState<Record<string, Livery>>({});
+  const [painting, setPainting] = useState(false);
   const [quiz, setQuiz] = useState<{ left: string[]; right: number; total: number; wrong: string | null } | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const cache = useRef(new Map<string, Exhibit>());
   const own = item === 'own';
   const it = ITEMS.find((i) => i.id === item);
   const spec = own ? build(design) : it?.spec;
+  const look = spec && (looks[spec.id] ?? loadLivery(spec.id));
+  const paint = JSON.stringify(look);
+  const shown = useRef<{ item: string; exhibit: Exhibit } | null>(null);
 
   useEffect(() => {
     soundSynth.playMusic('menu');
@@ -66,7 +75,7 @@ export default function HangarApp({ open }: { open: string | null }) {
     setScene(s);
     let live = true;
     const m = materials();
-    Promise.all([loadCrewModule(m), getSharedGLTFLoader().loadAsync('/assets/moon/z2_suit.glb')]).then(([crew, suit]) => {
+    Promise.all([loadCrewModule(m), getSharedGLTFLoader().loadAsync('/assets/moon/z2_suit.glb'), letters()]).then(([crew, suit]) => {
       if (!live) return;
       s.setPerson(suit.scene);
       setKit({ m, crew, suit: suit.scene });
@@ -88,41 +97,50 @@ export default function HangarApp({ open }: { open: string | null }) {
     };
   }, []);
 
-  // Shows the chosen thing. Ready models are kept, except the player's own, which changes all the time.
+  // Shows the chosen thing. Ready models are kept, except rockets, which are painted and rebuilt all the time.
   useEffect(() => {
     if (!kit || !scene) return;
     let live = true;
     const show = (e: Exhibit) => {
       if (!live) return;
-      scene.show(e, item !== 'suit' && item !== 'rover');
+      const before = shown.current;
+      scene.show(e, item !== 'suit' && item !== 'rover', before?.item === item);
+      if (before && !cache.current.has(before.item)) freeModel(before.exhibit.root);
+      shown.current = { item, exhibit: e };
       setExhibit(e);
     };
-    if (own) {
-      saveDesign(design);
-      show(rocketExhibit(kit.m, build(design), kit.crew));
+    if (spec && look) {
+      if (own) saveDesign(design);
+      // Typing and dragging a colour change it many times a second; one rebuild at the end is enough.
+      const wait = window.setTimeout(() => show(rocketExhibit(kit.m, spec, kit.crew, look)), shown.current?.item === item ? 120 : 0);
+      return () => {
+        live = false;
+        window.clearTimeout(wait);
+      };
     } else {
       const ready = cache.current.get(item);
       if (ready) show(ready);
-      else Promise.resolve(it!.make(kit)).then((e) => { cache.current.set(item, e); show(e); }, () => live && setError('This model could not be loaded. Check your connection and try again.'));
+      else Promise.resolve(it!.make!(kit)).then((e) => { cache.current.set(item, e); show(e); }, () => live && setError('This model could not be loaded. Check your connection and try again.'));
     }
     return () => { live = false; };
-  }, [kit, scene, item, own ? design : null]);
+  }, [kit, scene, item, own ? design : null, paint]);
 
   useEffect(() => {
     if (!scene) return;
     scene.open = apart;
+    scene.close = !!spec && painting && !quiz;
     scene.mark(picked);
     scene.onPick = (id) => choose(id);
   });
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
       if (e.code === 'Space') {
         e.preventDefault();
         setApart((a) => (a > 0.5 ? 0 : 1));
       } else if (e.code === 'Escape') setPicked(null);
     };
-    const up = (e: KeyboardEvent) => { if (e.code === 'Space') e.preventDefault(); };
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e)) e.preventDefault(); };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => {
@@ -144,6 +162,24 @@ export default function HangarApp({ open }: { open: string | null }) {
       setPicked(null);
     } else setQuiz({ ...quiz, wrong: id });
   };
+  const repaint = (l: Livery) => {
+    saveLivery(spec!.id, l);
+    setLooks({ ...looks, [spec!.id]: l });
+  };
+  const repaintAll = () => {
+    const all = Object.fromEntries([...ROCKETS.map((r) => r.id), 'own'].map((id) => [id, { ...look!, name: (looks[id] ?? loadLivery(id)).name }]));
+    for (const [id, l] of Object.entries(all)) saveLivery(id, l);
+    setLooks(all);
+  };
+  const picture = async () => {
+    const blob = await scene!.picture();
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  };
   const ask = () => {
     const ids = exhibit!.parts.filter((p) => p.ask).map((p) => p.id);
     for (let i = ids.length - 1; i > 0; i--) {
@@ -157,6 +193,7 @@ export default function HangarApp({ open }: { open: string | null }) {
   };
 
   const part = exhibit?.parts.find((p) => p.id === picked);
+  const title = own ? look!.name || 'Your rocket' : it!.name;
   const labels = scene?.labels() ?? [];
   const groups = [...new Set(ITEMS.map((i) => i.group))];
   const question = quiz?.left[0] ? exhibit?.parts.find((p) => p.id === quiz.left[0])?.ask : null;
@@ -205,9 +242,19 @@ export default function HangarApp({ open }: { open: string | null }) {
           </>
         ) : (
           <>
-            <h2>{own ? 'Your rocket' : it!.name}</h2>
-            {own ? <Builder design={design} set={setDesign} /> : <p>{it!.about}</p>}
-            {spec && <Numbers spec={spec} />}
+            <h2>{title}</h2>
+            {spec && (
+              <div className="ha-tabs">
+                <button aria-pressed={!painting} onClick={() => setPainting(false)}>{own ? 'Build' : 'About'}</button>
+                <button aria-pressed={painting} onClick={() => { setPainting(true); setApart(0); }}>Flag and paint</button>
+              </div>
+            )}
+            {spec && painting ? <Paintshop key={item} spec={spec} look={look!} set={repaint} setAll={repaintAll} save={picture} /> : (
+              <>
+                {own ? <Builder design={design} set={setDesign} /> : <p>{it!.about}</p>}
+                {spec && <Numbers spec={spec} />}
+              </>
+            )}
             {!spec && <p className="af-note">Click any part to learn what it does.</p>}
           </>
         )}
@@ -252,12 +299,6 @@ function Builder({ design, set }: { design: Design; set: (d: Design) => void }) 
       {names.map((name, i) => <button key={name} aria-pressed={design[k] === values[i]} onClick={() => pick(k, values[i])}>{name}</button>)}
     </fieldset>
   );
-  const colours = (title: string, k: 'paint' | 'stripe') => (
-    <fieldset>
-      <legend>{title}</legend>
-      {PAINTS.map((c, i) => <button key={c} className="ha-paint" aria-label={['White', 'Orange', 'Black', 'Grey', 'Blue', 'Red'][i]} aria-pressed={design[k] === i} style={{ background: `#${c.toString(16).padStart(6, '0')}` }} onClick={() => pick(k, i)} />)}
-    </fieldset>
-  );
   return (
     <div className="ha-build">
       {row('Load', 'load', LOADS.map((l) => `${l.name}, ${num(l.mass / 1000, l.mass % 1000 ? 1 : 0)} t`))}
@@ -270,8 +311,6 @@ function Builder({ design, set }: { design: Design; set: (d: Design) => void }) 
       {row('Boosters', 'straps', ['None', '2', '4', '6'], [0, 2, 4, 6])}
       {row('Second stage fuel', 'upper', UPPERS.map((e) => e.name))}
       {row('Second tank, tonnes', 'upperTank', UPPER_TANKS.map(String))}
-      {colours('Paint', 'paint')}
-      {design.straps > 0 && colours('Boosters', 'stripe')}
     </div>
   );
 }

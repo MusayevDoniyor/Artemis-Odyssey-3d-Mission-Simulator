@@ -1,3 +1,4 @@
+import { drawFlag, flagOf } from '../hangar/flags';
 import * as THREE from 'three';
 
 export const PRINTS = 500;
@@ -26,37 +27,31 @@ export function buildRock(): THREE.Group {
   return g;
 }
 
-export function buildFlag(steel: THREE.Material): THREE.Object3D {
+/** The flag the player's Moon rocket carries, or a plain white one. */
+export function buildFlag(steel: THREE.Material, id: string): THREE.Object3D {
+  const flag = flagOf(id);
   const c = document.createElement('canvas');
-  c.width = 380;
-  c.height = 200;
+  const wide = flag ? Math.min(1.6, (0.8 * flag.w) / flag.h) : 1.2;
+  c.width = Math.round(wide * 320);
+  c.height = 256;
   const g = c.getContext('2d')!;
-  for (let i = 0; i < 13; i++) {
-    g.fillStyle = i % 2 ? '#f2f0ea' : '#a5232f';
-    g.fillRect(0, (i * 200) / 13, 380, 200 / 13 + 1);
-  }
-  g.fillStyle = '#26315c';
-  g.fillRect(0, 0, 152, (200 * 7) / 13);
   g.fillStyle = '#f2f0ea';
-  for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) {
-    g.beginPath();
-    g.arc((r % 2 ? 25.3 : 12.7) + k * 25.3, 10.8 + r * 10.7, 3.1, 0, 7);
-    g.fill();
-  }
+  g.fillRect(0, 0, c.width, c.height);
+  if (flag) drawFlag(g, flag, 0, 0, c.width, c.height);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
-  const geo = new THREE.PlaneGeometry(1.5, 0.8, 24, 6);
+  const geo = new THREE.PlaneGeometry(wide, 0.8, 24, 6);
   const p = geo.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 7) * 0.035 + Math.sin(p.getX(i) * 13 + p.getY(i) * 3) * 0.018);
   geo.computeVertexNormals();
   const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide }));
-  cloth.position.set(0.77, 1.75, 0);
+  cloth.position.set(wide / 2 + 0.02, 1.75, 0);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.2, 8), steel);
   pole.position.y = 1.08;
   // A bar along the top holds the flag out: there is no wind here.
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.54, 8), steel);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, wide + 0.04, 8), steel);
   bar.rotation.z = Math.PI / 2;
-  bar.position.set(0.77, 2.16, 0);
+  bar.position.set(wide / 2 + 0.02, 2.16, 0);
   const o = new THREE.Group();
   o.add(cloth, pole, bar);
   return o;

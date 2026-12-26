@@ -182,4 +182,6 @@ The Mars mission stands on the Mars 2020 landing maps of Jezero crater, baked by
 
 Orion's parachutes (`src/flight/parachute.ts`) follow the sizes NASA gives: 23-foot ribbon drogues, 116-foot mains, 265 feet from the capsule to the crown. The open width, the number of rings and the colour pattern are estimates. The pilot parachutes and the forward bay cover are not shown. The Mars parachute has the disc, gap and band and the 21.5 m of the real one; its pattern is not the real coded message. Perseverance's arm moves on the joints of NASA's model, but the drilling pose is worked out in the game.
 
+National flags are drawn in code (`src/hangar/flags.ts`) from their published proportions. Flags with a detailed coat of arms, script or animal are left out. Spain, Peru, Bolivia and Argentina use the plain version without arms.
+
 The crew rover is drawn after the plans for the Lunar Terrain Vehicle and the walking robot after NASA's ATHLETE; both are built in code (`src/moon/rovers.ts`), and the robot's speed is assumed. The rockets of the hangar are built in code from commonly published masses and thrusts that were not checked against a primary source.

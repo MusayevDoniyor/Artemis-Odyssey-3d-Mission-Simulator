@@ -79,7 +79,7 @@ const MISSIONS = [
 ] as const;
 /** Places to look around and learn; nothing to win. */
 const PLACES = [
-  { href: '?mission=hangar', name: 'Hangar', text: 'Take rockets, rovers and suits apart. Build a rocket and launch it' },
+  { href: '?mission=hangar', name: 'Hangar', text: 'Paint a rocket with your flag and name, build your own, take it apart' },
   { href: '?mission=solar', name: 'Solar system', text: 'Every planet where it is today. Fly to one and look around' },
 ];
 

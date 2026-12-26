@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { bell, disc, lathe, makePlume, mesh, ring, sections, strut, tube, type Mats, type Plume } from '../flight/craft';
 import type { Fuel, RocketSpec, Stage } from '../sim/rocket/spec';
+import { builtLivery, type Livery } from './livery';
+import { coat, label, pattern, type Skin } from './paint';
 
 export interface RocketModel {
   root: THREE.Group;
@@ -20,12 +22,12 @@ const FLAME: Record<Fuel, [number, number]> = {
 /** Share of the tank space taken by fuel; the rest is oxygen. */
 const FUEL_SHARE: Record<Fuel, number> = { kerosene: 0.38, methane: 0.44, hydrogen: 0.72, solid: 1 };
 
-function paintOf(m: Mats, color: number): THREE.MeshStandardMaterial {
+function paintOf(m: Mats, color: number, finish: Livery['finish'] = 'original'): THREE.MeshStandardMaterial {
   const p = m.white.clone();
   p.color.setHex(color);
   if (color === 0xc2682c) p.roughness = 0.94;
   if (color === 0xaab0b6) Object.assign(p, { metalness: 0.85, roughness: 0.34 });
-  return p;
+  return coat(p, -1, finish);
 }
 /** Where engines sit under a stage of radius `r`. */
 function places(n: number, bellR: number, r: number): Array<[number, number]> {
@@ -48,7 +50,7 @@ function tank(r: number, y0: number, y1: number, m: THREE.Material): THREE.Mesh 
   return lathe(pts, m, 64);
 }
 
-function buildStage(m: Mats, s: Stage, index: number, skin: THREE.Material, next: { d: number; bell: number } | null, plumes: Plume[]) {
+function buildStage(m: Mats, s: Stage, index: number, skin: THREE.MeshStandardMaterial, next: { d: number; bell: number } | null, plumes: Plume[]) {
   const g = new THREE.Group();
   const part = sections(g);
   const id = (name: string) => part(`s${index}-${name}`);
@@ -78,12 +80,14 @@ function buildStage(m: Mats, s: Stage, index: number, skin: THREE.Material, next
   const mid = b + (top - b) * FUEL_SHARE[s.fuel];
   const band = Math.min(r * 0.35, (top - b) * 0.06);
   const inset = r * 0.985;
-  g.add(tube(r, r, b, mid - band, skin), tank(inset, b, mid - band * 0.4, m.steel));
+  const low = tube(r, r, b, mid - band, skin);
+  g.add(low, tank(inset, b, mid - band * 0.4, m.steel));
   for (let y = b + r; y < mid - band; y += Math.max(r * 1.4, 3)) g.add(ring(r + 0.005, y, skin, 0.03));
   id('fuel');
   g.add(tube(r * 1.004, r * 1.004, mid - band, mid + band, m.intertank === skin ? m.dark : m.paint));
   id('middle');
-  g.add(tube(r, r, mid + band, top, skin), tank(inset, mid + band * 0.4, top, m.foil));
+  const high = tube(r, r, mid + band, top, skin);
+  g.add(high, tank(inset, mid + band * 0.4, top, m.foil));
   for (let y = mid + band + r * 0.8; y < top - r * 0.3; y += Math.max(r * 1.4, 3)) g.add(ring(r + 0.005, y, skin, 0.03));
   id('oxygen');
   if (next) {
@@ -91,7 +95,9 @@ function buildStage(m: Mats, s: Stage, index: number, skin: THREE.Material, next
     g.add(tube(r * 1.004, next.d / 2 + 0.01, top, top + up, m.dark), ring(next.d / 2 + 0.02, top + up, m.steel, 0.05));
     id('join');
   }
-  return { group: g, frame: [a, b], top };
+  const color = skin.color.getHex();
+  const walls: Skin[] = [{ on: low, r, y0: b, y1: mid - band, color }, { on: high, r, y0: mid + band, y1: top, color }];
+  return { group: g, frame: [a, b], top, walls };
 }
 
 /** The parts people know a rocket by. */
@@ -192,7 +198,7 @@ function buildStrap(m: Mats, spec: RocketSpec, skin: THREE.Material, plumes: Plu
   return g;
 }
 
-function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material, crew: THREE.Object3D | null) {
+function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material, crew: THREE.Object3D | null, look: Livery) {
   const cap = new THREE.Group();
   const shed = new THREE.Group();
   const part = sections(cap);
@@ -216,7 +222,11 @@ function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material
       const pts = [[under, 0], [r, Math.max(0.6, (r - under) * 1.5)], [r, h * 0.55], [r * 0.82, h * 0.74], [r * 0.5, h * 0.9], [r * 0.2, h * 0.98], [0, h]].map(([x, y]) => new THREE.Vector2(x, y));
       const half = m.paint.clone();
       half.side = THREE.DoubleSide;
-      shed.add(mesh(new THREE.LatheGeometry(pts, 40, s * Math.PI, Math.PI), half));
+      const shell = mesh(new THREE.LatheGeometry(pts, 40, s * Math.PI, Math.PI), half);
+      const foot = Math.max(0.6, (r - under) * 1.5);
+      // Each shell carries its own copy, so nothing is torn when they part.
+      label(look, { on: shell, r, y0: foot + 0.3, y1: h * 0.55, color: half.color.getHex() }, [s * Math.PI + Math.PI / 2], { flag: true, emblem: true }, 1.3);
+      shed.add(shell);
     }
     off('fairing');
   } else if (kind === 'capsule') {
@@ -302,33 +312,66 @@ function buildCap(m: Mats, spec: RocketSpec, under: number, skin: THREE.Material
   return { cap, shed };
 }
 
+/** Puts flag, words and patterns on the tanks, clear of fins, legs, roll marks and heat tiles. */
+function decorate(look: Livery, spec: RocketSpec, stages: Array<ReturnType<typeof buildStage>>) {
+  stages.forEach(({ walls }, i) => {
+    walls.forEach((w, k) => pattern(look, w, k === 1));
+    const free = walls.map((w) => {
+      let { y0, y1 } = w;
+      if (spec.id === 'saturn' && i === 0) {
+        if (w === walls[0]) y1 = Math.min(y1, 16);
+        else y1 -= 4.5;
+      }
+      if (spec.id === 'falcon' && i === 0) y0 = Math.max(y0, 11);
+      const edge = Math.min(w.r * 0.35, (y1 - y0) * 0.08);
+      return { ...w, y0: y0 + edge, y1: y1 - edge };
+    }).sort((a, b) => b.y1 - b.y0 - (a.y1 - a.y0));
+    // Front and back; the ship of Starship shows only the side without tiles.
+    const sides = spec.id === 'starship' && i === 1 ? [Math.PI * 1.25, Math.PI * 1.75] : [0, Math.PI];
+    const room = sides[0] ? 1.25 : 1.6;
+    const text = i === 0 ? look.text : i === 1 ? look.small : '';
+    // Long words on a short, wide tank get all of it, and the flag moves to the other one.
+    const { r, y0, y1 } = free[0];
+    const tight = i === 0 && !look.sideways && (y1 - y0) / text.length < r;
+    label(look, free[0], sides, { flag: !tight, text }, room);
+    if (i === 0) label(look, free[1], sides, { flag: tight, emblem: true }, room);
+  });
+}
+
 /** Any rocket from its numbers, at true size in metres, engines at y = 0. `crew` is Orion's crew module. */
-export function buildRocket(m: Mats, spec: RocketSpec, crew: THREE.Object3D | null = null): RocketModel {
+export function buildRocket(m: Mats, spec: RocketSpec, crew: THREE.Object3D | null = null, look: Livery = builtLivery(spec.id)): RocketModel {
   const root = new THREE.Group();
-  const skins = spec.paint.map((c) => paintOf(m, c));
+  const last = spec.stages.length - 1;
+  const base = (i: number) => spec.paint[Math.min(i, spec.paint.length - 1)];
+  const skins = spec.stages.map((_, i) => paintOf(m, (i ? look.upper : look.body) < 0 ? base(i) : i ? look.upper : look.body, look.finish));
+  if (look.nose >= 0) {
+    const nose = m.paint.clone();
+    nose.color.setHex(look.nose);
+    m = { ...m, paint: nose };
+  }
   const plumes: Plume[][] = [];
   let y = 0;
   const built = spec.stages.map((s, i) => {
     plumes.push([]);
     const next = spec.stages[i + 1];
-    const b = buildStage(m, s, i, skins[Math.min(i, skins.length - 1)], next ? { d: next.d, bell: next.bell } : null, plumes[i]);
+    const b = buildStage(m, s, i, skins[i], next ? { d: next.d, bell: next.bell } : null, plumes[i]);
     b.group.position.y = y;
     y += s.h;
     root.add(b.group);
     return b;
   });
   dress(m, spec, built);
-  const last = spec.stages[spec.stages.length - 1];
-  const { cap, shed } = buildCap(m, spec, last.d / 2, skins[Math.min(spec.stages.length - 1, skins.length - 1)], crew);
+  decorate(look, spec, built);
+  const { cap, shed } = buildCap(m, spec, spec.stages[last].d / 2, skins[last], crew, look);
   cap.position.y = shed.position.y = y;
   root.add(cap, shed);
   const straps: THREE.Group[] = [];
   const strapPlumes: Plume[] = [];
   if (spec.straps) {
     const { count, d } = spec.straps;
-    const one = buildStrap(m, spec, skins[skins.length - 1], strapPlumes);
+    const skin = paintOf(m, look.booster < 0 ? spec.paint[spec.paint.length - 1] : look.booster, look.finish);
     for (let i = 0; i < count; i++) {
-      const g = i === 0 ? one : buildStrap(m, spec, skins[skins.length - 1], strapPlumes);
+      const g = buildStrap(m, spec, skin, strapPlumes);
       // Pairs sit in front of and behind the picture plane, so both show beside the core.
       const a = (i / count) * Math.PI * 2 + (count === 4 ? Math.PI / 4 : 0);
       const out = spec.stages[0].d / 2 + d / 2 + 0.25;

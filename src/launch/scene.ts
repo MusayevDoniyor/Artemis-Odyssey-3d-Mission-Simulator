@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { DECK_HEIGHT, loadCrewModule, materials, mesh, strut } from '../flight/craft';
 import { Fireball, FlightScene } from '../flight/scene';
+import { loadLivery } from '../hangar/livery';
+import { freeModel, letters } from '../hangar/paint';
 import { buildRocket, type RocketModel } from '../hangar/rocket';
 import type { Mission } from '../sim/artemis2/mission';
 import { clamp, DEG, EARTH } from '../sim/artemis2/constants';
@@ -24,19 +26,22 @@ export class RocketScene extends FlightScene {
     super(canvas);
   }
   async load(): Promise<void> {
-    this.crew = await loadCrewModule(this.m);
+    [this.crew] = await Promise.all([loadCrewModule(this.m), letters()]);
     if (this.disposed) return;
     this.put();
     await this.warm();
   }
   /** Stands a fresh rocket on the pad. */
   private put() {
-    if (this.model) this.pivot.remove(this.model.root);
+    if (this.model) {
+      this.pivot.remove(this.model.root);
+      freeModel(this.model.root);
+    }
     for (const d of this.debris) d.object.removeFromParent();
     this.debris = [];
     this.fire?.dispose();
     this.fire = null;
-    this.model = buildRocket(this.m, this.spec, this.crew);
+    this.model = buildRocket(this.m, this.spec, this.crew, loadLivery(this.spec.id));
     this.body = this.model.root;
     this.pivot.add(this.model.root);
     this.strapsOn = this.coverOn = true;

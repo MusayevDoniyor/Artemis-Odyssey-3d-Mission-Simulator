@@ -30,6 +30,14 @@ const START = FRONT - 0.55;
 export class HangarScene {
   onPick: (id: string | null) => void = () => {};
   onGraphicsLost: (() => void) | null = null;
+  private near = false;
+  /** Steps up to the painted side and stands still while the player works on it. */
+  set close(on: boolean) {
+    if (on === this.near) return;
+    this.near = on;
+    this.zoom = on ? 0.5 : 1;
+    if (on) this.heading = FRONT - 0.3;
+  }
   /** 0 is whole, 1 is fully apart. */
   open = 0;
   readonly mouse: MouseLook;
@@ -109,8 +117,8 @@ export class HangarScene {
     this.person.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
     this.scene.add(this.person);
   }
-  /** Puts a model on the floor. `scale` shows a person beside it. */
-  show(e: Exhibit, scale: boolean) {
+  /** Puts a model on the floor. `scale` shows a person beside it, `same` keeps the view: it is the last model with a change. */
+  show(e: Exhibit, scale: boolean, same = false) {
     this.mark(null);
     if (this.exhibit) this.holder.remove(this.exhibit.root);
     this.exhibit = e;
@@ -154,6 +162,8 @@ export class HangarScene {
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.1, far: reach * 4 });
     this.sun.shadow.normalBias = far * 0.0012;
     this.sun.shadow.camera.updateProjectionMatrix();
+    if (same) return;
+    this.near = false;
     this.shown = this.open;
     this.idle = 0;
     this.zoom = 1;
@@ -179,6 +189,12 @@ export class HangarScene {
       this.dimmed.set(o, o.material);
       o.material = Array.isArray(o.material) ? o.material.map(() => this.ghost) : this.ghost;
     });
+  }
+  /** What is on the screen now, as a PNG file. */
+  picture(): Promise<Blob | null> {
+    // A canvas is only readable right after it was drawn.
+    this.renderer.render(this.scene, this.cam);
+    return new Promise((done) => this.canvas.toBlob(done));
   }
   setRoom(left: number, right: number, top: number, bottom: number) {
     this.room = { left, right, top, bottom };
@@ -281,7 +297,7 @@ export class HangarScene {
     this.idle += dt;
     const columns = !!this.exhibit?.columns && this.open > 0.5;
     if (columns && this.idle > 0.5) this.heading += (FRONT - 0.12 - this.heading) * (1 - Math.exp(-3 * dt));
-    else if (this.idle > 4 && !this.marked) this.heading -= dt * 0.12 * Math.min(1, this.idle - 4);
+    else if (this.idle > 4 && !this.marked && !this.near) this.heading -= dt * 0.12 * Math.min(1, this.idle - 4);
     this.shown += (this.open - this.shown) * (1 - Math.exp(-5 * dt));
     const k = this.shown * this.shown * (3 - 2 * this.shown);
     for (const p of this.pieces) p.object.position.copy(p.home).addScaledVector(p.away, k);
