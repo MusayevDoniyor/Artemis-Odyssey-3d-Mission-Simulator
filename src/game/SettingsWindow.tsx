@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { soundSynth } from './audio';
-import { change, DEFAULTS, onSettings, settings, useSettings, type QualityLevel } from './settings';
+import { LevelPicker } from './level';
+import { allowed, bind, JOBS, keyFor, keyName } from './keymap';
+import { PAD_HELP, watchPad } from './pad';
+import { change, DEFAULTS, onSettings, settings, TEXT_SIZES, useSettings, type QualityLevel } from './settings';
 import './settings.css';
 
 const OPEN = 'artemis-settings';
@@ -57,6 +60,26 @@ function Switch({ label, name, flip }: { label: string; name: 'muted' | 'invert'
   );
 }
 
+/** Every key that can be moved. A click on one waits for the key that should do its job. */
+function KeyList({ waiting, wait }: { waiting: string | null; wait: (code: string | null) => void }) {
+  const { keys } = useSettings();
+  return (
+    <details className="gs-keys" onToggle={() => wait(null)}>
+      <summary>Change keys</summary>
+      <p>Click a key, then press the new one. If it is taken, the two swap. Space, Shift, Esc, O, P and the arrows stay as they are.</p>
+      {JOBS.map(([code, job]) => (
+        <div className="gs-row" key={code}>
+          <span>{job}</span>
+          <button aria-label={`${job}: ${keyName(keyFor(keys, code))}`} aria-pressed={waiting === code} onClick={() => wait(waiting === code ? null : code)}>
+            {waiting === code ? 'Press a key' : keyName(keyFor(keys, code))}
+          </button>
+        </div>
+      ))}
+      <button disabled={Object.keys(keys).length === 0} onClick={() => change({ keys: {} })}>Put all keys back</button>
+    </details>
+  );
+}
+
 function Fps() {
   const text = useRef<HTMLOutputElement>(null);
   useEffect(() => {
@@ -79,18 +102,23 @@ function Fps() {
 
 /** One place for every choice, on every page: the window itself, its button on title pages, and what the choices act on. */
 export function Settings() {
-  const { quality, fps } = useSettings();
+  const { quality, fps, text } = useSettings();
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const asked = useRef<string | null>(null);
+  asked.current = waiting;
   const sheet = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const apply = () => {
-      const { muted, music, sound } = settings();
+      const { muted, music, sound, text: size } = settings();
       soundSynth.configure(muted, music, sound);
+      document.documentElement.style.setProperty('--text', String(size));
     };
     apply();
     const off = onSettings(apply);
+    const unwatch = watchPad();
     // Browsers allow sound only after a click or a key.
     const unlock = () => soundSynth.unlockMusicOnGesture();
     const click = (e: MouseEvent) => { if ((e.target as Element).closest?.('button, a')) soundSynth.playClick(); };
@@ -112,6 +140,7 @@ export function Settings() {
     document.addEventListener('fullscreenchange', resize);
     return () => {
       off();
+      unwatch();
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
       document.removeEventListener('click', click);
@@ -129,6 +158,14 @@ export function Settings() {
     const keep = (e: KeyboardEvent) => {
       e.stopPropagation();
       soundSynth.unlockMusicOnGesture();
+      if (asked.current) {
+        // Also keeps SPACE from pressing the button again, and Esc from closing the window.
+        e.preventDefault();
+        if (e.type !== 'keydown' || e.repeat) return;
+        if (allowed(e.code)) change({ keys: bind(settings().keys, asked.current, e.code) });
+        if (allowed(e.code) || e.code === 'Escape') setWaiting(null);
+        return;
+      }
       if (e.type === 'keydown' && e.code === 'KeyO' && !e.repeat) sheet.current?.close();
     };
     window.addEventListener('keydown', keep, true);
@@ -141,6 +178,7 @@ export function Settings() {
 
   const close = () => {
     setOpen(false);
+    setWaiting(null);
     // Otherwise SPACE would press the settings button again instead of going on with the game.
     (document.activeElement as HTMLElement | null)?.blur();
   };
@@ -156,6 +194,8 @@ export function Settings() {
           <Slider label="Music" name="music" zero="Off" />
           <Slider label="Effects and engines" name="sound" zero="Off" tick={() => soundSynth.playClick()} />
           <Switch label="Mute everything" name="muted" />
+          <h3>Game</h3>
+          <LevelPicker fact={() => 'Counts from the next start or retry.'} />
           <h3>Graphics</h3>
           <div className="gs-levels" role="group" aria-label="Quality">
             {QUALITY.map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => change({ quality: id })}>{name}</button>)}
@@ -163,9 +203,20 @@ export function Settings() {
           <p>{QUALITY.find(([id]) => id === quality)![2]}</p>
           <Switch label="Show frames per second" name="fps" />
           <Switch label="Camera shake" name="shake" />
-          <h3>Mouse</h3>
+          <h3>Text size</h3>
+          <div className="gs-levels gs-sizes" role="group" aria-label="Text size">
+            {TEXT_SIZES.map((size, i) => <button key={size} aria-pressed={text === size} onClick={() => change({ text: size })}>{['Normal', 'Large', 'Largest'][i]}</button>)}
+          </div>
+          <h3>Mouse and right stick</h3>
           <Slider label="Speed" name="mouse" low={0.3} high={2.5} />
           <Switch label="Inverted: mouse right turns the view left" name="invert" />
+          <h3>Keys and gamepad</h3>
+          <KeyList waiting={waiting} wait={setWaiting} />
+          <details className="gs-keys">
+            <summary>Gamepad buttons</summary>
+            <p>Connect it and press any button. It works beside the keyboard and the mouse.</p>
+            <dl>{PAD_HELP.map(([button, job]) => <div key={button}><dt>{button}</dt><dd>{job}</dd></div>)}</dl>
+          </details>
           <div className="gs-end">
             <button className="gs-go" autoFocus onClick={() => sheet.current!.close()}>Done <kbd>O</kbd></button>
             {document.fullscreenEnabled && <button onClick={() => void (full ? document.exitFullscreen() : fill()).catch(() => {})}>{full ? 'Leave full screen' : 'Full screen'}</button>}

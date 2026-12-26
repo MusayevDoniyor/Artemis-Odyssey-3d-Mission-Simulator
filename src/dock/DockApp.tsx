@@ -1,3 +1,5 @@
+import { LevelPicker, limits } from '../game/level';
+import { Key, KeyName } from '../game/keys';
 import { useEffect, useState } from 'react';
 import { MenuKeys } from '../game/SettingsWindow';
 import { PhotoBar } from '../game/PhotoBar';
@@ -6,14 +8,14 @@ import { loadSaved } from '../moon/store';
 import '../flight/flight.css';
 import '../moon/moon.css';
 import { clamp } from '../sim/artemis2/constants';
-import { CATCH, type Docking, type DockStep } from '../sim/dock/docking';
+import { type Docking, type DockStep } from '../sim/dock/docking';
 import { DockEngine } from './engine';
 import type { Place } from './scene';
 import { Frame, Hold, Read, Report } from './parts';
 import './dock.css';
 
 interface Text { title: string; goal: string; cadet: string; engineer: string; why: string }
-const FLY = 'W closer, S back, A left, D right, R up, F down. Nothing stops you but a push the other way.';
+const FLY = '{W} closer, {S} back, {A} left, {D} right, {R} up, {F} down. Nothing stops you but a push the other way.';
 type Texts = Record<Exclude<DockStep, 'done'>, Text>;
 const LANDER: Texts = {
   far: {
@@ -25,11 +27,11 @@ const LANDER: Texts = {
     why: 'Speeding up in orbit also lifts you, and slowing down drops you. That is why Orion drifts upward as it closes in.',
   },
   hold: {
-    title: 'Hold at 20 metres', goal: 'Look through the docking camera. The dot must sit in the middle.', cadet: 'C changes the camera. Press SPACE to go on.', engineer: 'C changes the camera. SPACE, or simply fly on.',
+    title: 'Hold at 20 metres', goal: 'Look through the docking camera. The dot must sit in the middle.', cadet: '{C} changes the camera. Press SPACE to go on.', engineer: '{C} changes the camera. SPACE, or simply fly on.',
     why: 'Crews always stop here. Backing away is still easy, and the lasers get a clear view of the port.',
   },
   final: {
-    title: 'Dock', goal: 'Touch the ring at about 10 cm/s, less than 15 cm off centre.', cadet: 'The computer flies. Help with W A S D R F if you like.', engineer: FLY,
+    title: 'Dock', goal: 'Touch the ring at [slow] to [fast] cm/s, less than [off] cm off centre.', cadet: 'The computer flies. Help with {W} {A} {S} {D} {R} {F} if you like.', engineer: FLY,
     why: 'Too slow and the latches do not catch. Too fast and 45 tonnes of metal bounce or bend.',
   },
   latch: { title: 'Contact', goal: 'The ring soaks up the last motion, then hooks pull tight.', cadet: '', engineer: '', why: 'The docking standard is shared between countries, so any craft with this ring fits any other.' },
@@ -47,11 +49,11 @@ const STATION: Texts = {
     why: 'You fly ahead of the station, so to reach it you slow down. That drops you to a lower orbit: watch the capsule sink, and push up against it.',
   },
   hold: {
-    title: 'Hold at 20 metres', goal: 'Look through the docking camera. The white cross must sit in the middle.', cadet: 'C changes the camera. Press SPACE to go on.', engineer: 'C changes the camera. SPACE, or simply fly on.',
+    title: 'Hold at 20 metres', goal: 'Look through the docking camera. The white cross must sit in the middle.', cadet: '{C} changes the camera. Press SPACE to go on.', engineer: '{C} changes the camera. SPACE, or simply fly on.',
     why: 'The last place to stop and check. If anything looks wrong, the capsule backs away.',
   },
   final: {
-    title: 'Dock', goal: 'Touch the ring at about 10 cm/s, less than 15 cm off centre.', cadet: 'The computer flies. Help with W A S D R F if you like.', engineer: FLY,
+    title: 'Dock', goal: 'Touch the ring at [slow] to [fast] cm/s, less than [off] cm off centre.', cadet: 'The computer flies. Help with {W} {A} {S} {D} {R} {F} if you like.', engineer: FLY,
     why: 'The station weighs over 400 tonnes and people live in it. Nobody wants a hard knock, so the last metres take minutes.',
   },
   latch: { title: 'Contact', goal: 'The ring soaks up the last motion, then hooks pull tight.', cadet: '', engineer: '', why: 'Soft springs catch the capsule first. Then twelve hooks pull the two rings together until no air can escape.' },
@@ -107,6 +109,7 @@ function Title({ engine, place }: { engine: DockEngine | null; place: Place }) {
           <b>Engineer</b><span>You fly every metre by hand{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
         </button>
       </div>
+      <LevelPicker fact={(r) => limits('The ring catches you at [slow] to [fast] cm/s, up to [off] cm off centre.', r)} />
       {!engine?.ready && !engine?.error && <p className="af-note" role="status">Loading the spacecraft…</p>}
       <details className="af-tools"><summary>Controls</summary><DockKeys /></details>
       <p className="af-note">{note}</p>
@@ -117,10 +120,10 @@ function DockKeys() {
   return (
     <dl className="af-keys">
       <dt><kbd>Space</kbd></dt><dd>The next order, or skip ahead</dd>
-      <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>Closer, back</dd>
-      <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Left, right</dd>
-      <dt><kbd>R</kbd> <kbd>F</kbd></dt><dd>Up, down</dd>
-      <dt><kbd>C</kbd></dt><dd>Docking camera</dd>
+      <dt><Key of="W" /> <Key of="S" /></dt><dd>Closer, back</dd>
+      <dt><Key of="A" /> <Key of="D" /></dt><dd>Left, right</dd>
+      <dt><Key of="R" /> <Key of="F" /></dt><dd>Up, down</dd>
+      <dt><Key of="C" /></dt><dd>Docking camera</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button. Press again to free it</dd>
       <MenuKeys />
     </dl>
@@ -138,21 +141,21 @@ function Hud({ engine, step }: { engine: DockEngine; step: Exclude<DockStep, 'do
         <Read label="Distance" value={step === 'docked' || step === 'inside' ? 'docked' : `${m.gap.toFixed(m.gap < 10 ? 2 : 1)} m`} />
         <Read label={close < -0.005 ? 'Backing away' : 'Closing'} value={`${(Math.abs(close) * 100).toFixed(0)} cm/s`} alert={fast} />
         {m.free && <Read label="Safe up to" value={`${(m.limit * 100).toFixed(0)} cm/s`} />}
-        <Read label="Off centre" value={m.offset < 1 ? `${(m.offset * 100).toFixed(0)} cm` : `${m.offset.toFixed(1)} m`} alert={m.gap < 5 && m.offset > CATCH.offset} />
+        <Read label="Off centre" value={m.offset < 1 ? `${(m.offset * 100).toFixed(0)} cm` : `${m.offset.toFixed(1)} m`} alert={m.gap < 5 && m.offset > m.rules.dock.offset} />
       </div>
       {m.free && (
         <div className="am-keys">
-          <Hold engine={engine} k="KeyA">A</Hold>
-          <div><Hold engine={engine} k="KeyW">W</Hold><Hold engine={engine} k="KeyS">S</Hold></div>
-          <Hold engine={engine} k="KeyD">D</Hold>
-          <div><Hold engine={engine} k="KeyR">R</Hold><Hold engine={engine} k="KeyF">F</Hold></div>
+          <Hold engine={engine} k="KeyA"><KeyName of="A" /></Hold>
+          <div><Hold engine={engine} k="KeyW"><KeyName of="W" /></Hold><Hold engine={engine} k="KeyS"><KeyName of="S" /></Hold></div>
+          <Hold engine={engine} k="KeyD"><KeyName of="D" /></Hold>
+          <div><Hold engine={engine} k="KeyR"><KeyName of="R" /></Hold><Hold engine={engine} k="KeyF"><KeyName of="F" /></Hold></div>
         </div>
       )}
-      {(step !== 'inside' || engine.place === 'dock') && <button className="am-extra" aria-pressed={engine.scene.inside} onClick={() => engine.toggleView()}>Docking camera <kbd>C</kbd></button>}
+      {(step !== 'inside' || engine.place === 'dock') && <button className="am-extra" aria-pressed={engine.scene.inside} onClick={() => engine.toggleView()}>Docking camera <Key of="C" /></button>}
     </>
   );
   return (
-    <Frame engine={engine} text={{ ...t, how: m.assist === 'cadet' ? t.cadet : t.engineer }} alert={fast ? 'Too fast for this distance. Hold S' : null}
+    <Frame engine={engine} text={{ ...t, goal: limits(t.goal, m.rules), how: m.assist === 'cadet' ? t.cadet : t.engineer }} alert={fast ? 'Too fast for this distance. Hold {S}' : null}
       keys={<DockKeys />} restart={() => engine.start(m.assist)} leave={() => engine.title()} panel={panel}>
       {(m.free || step === 'latch') && <Cross m={m} />}
     </Frame>
@@ -164,11 +167,11 @@ function Cross({ m }: { m: Docking }) {
   const scale = (v: number) => Math.sign(v) * 44 * Math.min(1, Math.sqrt(Math.abs(v) / 8));
   const [x, y] = [scale(-m.p[2]), scale(m.p[1])];
   const [vx, vy] = [clamp(m.v[2] * 120, -40, 40), clamp(-m.v[1] * 120, -40, 40)];
-  const good = m.offset < CATCH.offset;
+  const good = m.offset < m.rules.dock.offset;
   return (
     <figure className="ad-cross">
       <svg viewBox="-50 -50 100 100" role="img" aria-label={`Port is ${m.offset.toFixed(2)} metres off centre`}>
-        <circle r="46" /><circle r={scale(CATCH.offset)} className="catch" /><path d="M-46 0H46M0 -46V46" />
+        <circle r="46" /><circle r={scale(m.rules.dock.offset)} className="catch" /><path d="M-46 0H46M0 -46V46" />
         <line x2={vx} y2={vy} className="drift" />
         <circle cx={x} cy={y} r="4" className={good ? 'dot good' : 'dot'} />
       </svg>
@@ -188,7 +191,7 @@ function Debrief({ engine }: { engine: DockEngine }) {
     </>
   );
   return (
-    <Report title={r.success ? done : 'Collision'} rows={r.rows} score={r.score} actions={actions}>
+    <Report title={r.success ? done : 'Collision'} on={m.rules} lost={!r.success} rows={r.rows} score={r.score} actions={actions}>
       {r.success ? <p>{end}</p> : (
         <>
           <p>{crash[0]} at {(m.contact!.speed * 100).toFixed(0)} cm/s. {crash[1]}</p>

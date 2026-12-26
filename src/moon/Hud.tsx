@@ -1,8 +1,10 @@
+import { limits } from '../game/level';
+import { hint, Key, KeyName } from '../game/keys';
 import { PhotoButton } from '../game/PhotoBar';
 import { MenuKeys, MissionsLink, SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useState, type ReactNode } from 'react';
 import { clamp, DEG } from '../sim/artemis2/constants';
-import { LANDER, RETURN_PROP, TOUCHDOWN } from '../sim/lunar/lander';
+import { LANDER, RETURN_PROP } from '../sim/lunar/lander';
 import { MoonMission } from '../sim/lunar/mission';
 import { FLAT } from '../sim/world/descent';
 import { RELICS } from '../sim/world/relics';
@@ -19,19 +21,19 @@ const dist = (m: number) => (m < 10_000 ? `${num(m)} m` : `${num(m / 1000, m < 1
 /** Title, goal, keys and reason for what the player does now. */
 function brief(m: Mission): { title: string; goal: string; how: string; why: string } {
   const cadet = m.step === 'approach' ? m.pilot === 'auto' : m.assist === 'cadet';
-  const from = (t: Text) => ({ title: t.title, goal: (!cadet && t.engineerGoal) || t.goal, how: cadet ? t.cadet : t.engineer, why: t.why });
+  const from = (t: Text) => ({ title: t.title, goal: (!cadet && t.engineerGoal) || t.goal, how: limits(cadet ? t.cadet : t.engineer, m.rules), why: t.why });
   if (m.step === 'done') return { title: '', goal: '', how: '', why: '' };
   if (m.step !== 'surface') {
     if (m instanceof MoonMission) return from(STEPS[m.step as keyof typeof STEPS]);
     const x = m as Expedition;
     if (x.cruise !== null) return from(FLYING);
     const text = from(EX_STEPS[x.kind][x.step as keyof (typeof EX_STEPS)['mars']]);
-    return x.step === 'aboard' && x.site.world === 'venus' ? { ...text, how: 'E sends out the robot, SPACE takes off, L leaves.' } : text;
+    return x.step === 'aboard' && x.site.world === 'venus' ? { ...text, how: '{E} sends out the robot, SPACE takes off, {L} leaves.' } : text;
   }
   const s = m.surface!;
   if (s.race && !s.race.done) {
     return {
-      title: 'Race', goal: 'Drive between the flags, one gate after another.', how: 'W drives, R gives full power, S brakes. Brake early.',
+      title: 'Race', goal: 'Drive between the flags, one gate after another.', how: '{W} drives, {R} gives full power, {S} brakes. Brake early.',
       why: `Your weight presses the wheels to the ground. Here it is ${num((s.place.g / 9.80665) * 100)}% of what it is on Earth, so turning and braking take that much longer.`,
     };
   }
@@ -42,7 +44,7 @@ function brief(m: Mission): { title: string; goal: string; how: string; why: str
   }
   const task = TASKS[goal.id];
   const { kind } = s.intent;
-  const drive = s.riding ? `W forward, S brakes and reverses, A and D steer.${s.spec.crewed ? ' R is full power.' : ''}` : 'W, A, S and D walk, J jumps. Drag the mouse to look.';
+  const drive = s.riding ? `{W} forward, {S} brakes and reverses, {A} and {D} steer.${s.spec.crewed ? ' {R} is full power.' : ''}` : '{W}, {A}, {S} and {D} walk, {J} jumps. Drag the mouse to look.';
   let how = drive;
   if (s.drill) how = cadet ? 'The drill stops by itself to cool down.' : `Hold SPACE to cut, let go to cool. Stay below ${HOT} °C or the ice is lost.`;
   else if (kind === 'right') how = 'The rover lies on its side. Press SPACE to set it upright.';
@@ -67,7 +69,7 @@ export function Hud({ engine }: { engine: MoonEngine }) {
         <Route m={m} place={engine.place} />
         <h2>{text.title}</h2>
         <p>{text.goal}</p>
-        <p className="af-how">{text.how}</p>
+        <p className="af-how">{hint(text.how)}</p>
         <button className="af-link" aria-expanded={help} onClick={() => setHelp(!help)}>{help ? 'Hide the physics' : 'Why?'}</button>
         {help && <p className="af-why">{text.why}</p>}
       </section>
@@ -76,8 +78,8 @@ export function Hud({ engine }: { engine: MoonEngine }) {
         <SoundButton />
         <button onClick={() => engine.togglePause()}>Pause <kbd>P</kbd></button>
       </section>
-      {danger ? <p className="af-log bad" role="alert">{danger}</p>
-        : last && engine.logAge < 6 && <p className={`af-log ${last.tone}`} role="status">{last.text}</p>}
+      {danger ? <p className="af-log bad" role="alert">{hint(danger)}</p>
+        : last && engine.logAge < 6 && <p className={`af-log ${last.tone}`} role="status">{hint(last.text)}</p>}
 
       {s && !s.busy && <GoalMark engine={engine} s={s} />}
       {s?.drill && <DrillView s={s} />}
@@ -88,14 +90,14 @@ export function Hud({ engine }: { engine: MoonEngine }) {
         <Reads m={m} />
         {m.step === 'approach' && <Keys engine={engine} rise={m.pilot === 'hand' || (!(m instanceof MoonMission) && m.cruise !== null)} />}
         {s && !s.busy && <Keys engine={engine} />}
-        {s?.riding && s.spec.crewed && !s.busy && <Hold engine={engine} k="KeyR" className="am-extra am-touch">Full power <kbd>R</kbd></Hold>}
+        {s?.riding && s.spec.crewed && !s.busy && <Hold engine={engine} k="KeyR" className="am-extra am-touch">Full power <Key of="R" /></Hold>}
         <Views engine={engine} />
         {engine.extras().map((o) => (
-          <button key={o.key} className="am-extra" aria-pressed={o.ready || undefined} onClick={() => { o.run(); }}>{o.label} <kbd>{o.key}</kbd></button>
+          <button key={o.key} className="am-extra" aria-pressed={o.ready || undefined} onClick={() => { o.run(); }}>{o.label} <Key of={o.key} /></button>
         ))}
         {drilling ? <Hold engine={engine} k="Space" className="af-action ready">{next!.label} <kbd>Space</kbd></Hold> : next && (
           <button className={`af-action ${next.ready ? 'ready' : ''}`} disabled={next.wait} onClick={() => engine.run()}>
-            {next.label} {next.key && <kbd>{next.key}</kbd>}
+            {next.label} {next.key && <Key of={next.key} />}
           </button>
         )}
       </section>
@@ -125,7 +127,7 @@ function Storm({ engine, s }: { engine: MoonEngine; s: Surface }) {
     <div className="am-storm" role="alertdialog" aria-label={a.title}>
       <h2>{a.title}</h2>
       <p>{a.text}</p>
-      {a.choices.map((c, i) => <button key={c} onClick={() => engine.decide(i)}><kbd>{i + 1}</kbd> {c}</button>)}
+      {a.choices.map((c, i) => <button key={c} onClick={() => engine.decide(i)}><Key of={`${i + 1}`} /> {c}</button>)}
     </div>
   );
 }
@@ -161,9 +163,9 @@ function Views({ engine }: { engine: MoonEngine }) {
   const walks = m.step === 'surface' && !m.surface!.riding ? m.surface : null;
   return (
     <div className="am-views" role="group" aria-label="View">
-      <button aria-pressed={first} onClick={() => engine.toggleFirst()}><kbd>V</kbd> First person</button>
+      <button aria-pressed={first} onClick={() => engine.toggleFirst()}><Key of="V" /> First person</button>
       <button aria-pressed={mouse.locked} onClick={() => engine.toggleMouse()}><kbd>Shift</kbd> Mouse look</button>
-      {walks && <button aria-pressed={walks.helmet} onClick={() => engine.lights()}><kbd>F</kbd> Helmet lamp</button>}
+      {walks && <button aria-pressed={walks.helmet} onClick={() => engine.lights()}><Key of="F" /> Helmet lamp</button>}
     </div>
   );
 }
@@ -172,17 +174,17 @@ export function MoonKeys() {
   return (
     <dl className="af-keys">
       <dt><kbd>Space</kbd></dt><dd>Do the next thing</dd>
-      <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Move the landing ring or the craft, walk, drive</dd>
-      <dt><kbd>R</kbd> <kbd>F</kbd></dt><dd>Landing by hand: slower, faster descent. Free flight: up, down</dd>
-      <dt><kbd>E</kbd></dt><dd>Get on or off the rover</dd>
-      <dt><kbd>N</kbd></dt><dd>Faster time while driving</dd>
-      <dt><kbd>R</kbd> <kbd>T</kbd></dt><dd>On the crew rover: full power, race</dd>
-      <dt><kbd>F</kbd> <kbd>C</kbd></dt><dd>On the ground: lights, height of the rover</dd>
-      <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Drive, crab, spin, crawl or walk</dd>
-      <dt><kbd>Q</kbd></dt><dd>Free flight: drive the walking robot</dd>
-      <dt><kbd>J</kbd></dt><dd>Jump</dd>
-      <dt><kbd>G</kbd></dt><dd>Landing: the computer or you</dd>
-      <dt><kbd>V</kbd></dt><dd>See through the eyes of the crew, or from behind</dd>
+      <dt><Key of="W" /> <Key of="A" /> <Key of="S" /> <Key of="D" /></dt><dd>Move the landing ring or the craft, walk, drive</dd>
+      <dt><Key of="R" /> <Key of="F" /></dt><dd>Landing by hand: slower, faster descent. Free flight: up, down</dd>
+      <dt><Key of="E" /></dt><dd>Get on or off the rover</dd>
+      <dt><Key of="N" /></dt><dd>Faster time while driving</dd>
+      <dt><Key of="R" /> <Key of="T" /></dt><dd>On the crew rover: full power, race</dd>
+      <dt><Key of="F" /> <Key of="C" /></dt><dd>On the ground: lights, height of the rover</dd>
+      <dt><Key of="1" /> to <Key of="4" /></dt><dd>Drive, crab, spin, crawl or walk</dd>
+      <dt><Key of="Q" /></dt><dd>Free flight: drive the walking robot</dd>
+      <dt><Key of="J" /></dt><dd>Jump</dd>
+      <dt><Key of="G" /></dt><dd>Landing: the computer or you</dd>
+      <dt><Key of="V" /></dt><dd>See through the eyes of the crew, or from behind</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button. Press again to free it</dd>
       <dt>Mouse</dt><dd>Hold a button and drag to look around, wheel to zoom</dd>
       <MenuKeys />
@@ -214,19 +216,19 @@ function warning(m: Mission): string | null {
   const s = m.step === 'surface' ? m.surface : null;
   if (s?.riding) {
     const r = s.rover;
-    if (r.slip > 0.5) return r.mode === 'step' ? 'The wheels are slipping. Turn across the slope' : 'The wheels are slipping. Press 4';
-    if (r.scrapes) return r.stance === 'high' ? 'The belly rubs on the ground. Go around' : 'The belly rubs on the ground. Press C to stand higher';
+    if (r.slip > 0.5) return r.mode === 'step' ? 'The wheels are slipping. Turn across the slope' : 'The wheels are slipping. Press {4}';
+    if (r.scrapes) return r.stance === 'high' ? 'The belly rubs on the ground. Go around' : 'The belly rubs on the ground. Press {C} to stand higher';
     if (r.lean > 0.75 && !r.tipped) return 'About to tip over. Steer less';
   }
-  if (s && !s.busy && !s.lit && (!s.riding || s.spec.lamps) && (s.place.ground.light?.(...s.here) ?? 1) < 0.08) return 'It is dark. Press F for light';
+  if (s && !s.busy && !s.lit && (!s.riding || s.spec.lamps) && (s.place.ground.light?.(...s.here) ?? 1) < 0.08) return 'It is dark. Press {F} for light';
   if (!(m instanceof MoonMission) && m.step === 'chute' && m.assist !== 'cadet' && m.clearance < 1_900) return 'Too low. Light the rockets now';
   if (m.step !== 'approach' || (!(m instanceof MoonMission) && m.cruise !== null)) return null;
   const c = m.craft;
   if (m.hoverTime < (m instanceof MoonMission ? 0 : 12)) return m instanceof MoonMission ? 'You are burning the fuel for the trip home. Land now' : 'Almost out of fuel. Land now';
   if (!(m instanceof MoonMission) && m.ring && m.crowded(...m.ring)) return `${RELICS[m.relic!.id].craft} is too close. ${m.pilot === 'auto' ? 'Press SPACE' : 'Fly further away'}`;
-  if (m.pilot === 'auto') return m.clearance < 60 && m.slopeAt(...m.target) > TOUCHDOWN.slope ? 'The ring is on a slope. Press SPACE' : null;
-  if (m.clearance < 40 && -c.v[1] > 4) return 'Too fast. Hold R';
-  if (m.clearance < 15 && Math.hypot(c.v[0], c.v[2]) > TOUCHDOWN.horizontal) return 'Drifting. Let go of the keys';
+  if (m.pilot === 'auto') return m.clearance < 60 && m.slopeAt(...m.target) > m.rules.touchdown.slope ? 'The ring is on a slope. Press SPACE' : null;
+  if (m.clearance < 40 && -c.v[1] > 4) return 'Too fast. Hold {R}';
+  if (m.clearance < 15 && Math.hypot(c.v[0], c.v[2]) > m.rules.touchdown.horizontal) return 'Drifting. Let go of the keys';
   return null;
 }
 
@@ -261,8 +263,8 @@ function Reads({ m }: { m: Mission }) {
     return (
       <div className="af-reads">
         <Read label="Height" value={`${num(Math.max(0, m.clearance), m.clearance < 20 ? 1 : 0)} m`} />
-        <Read label={c.v[1] > 0.05 ? 'Rising' : 'Descending'} value={`${num(Math.abs(c.v[1]), 1)} m/s`} alert={cruise === null && m.clearance < 40 && -c.v[1] > TOUCHDOWN.vertical} />
-        <Read label="Sideways" value={`${num(drift, 1)} m/s`} alert={cruise === null && m.clearance < 25 && drift > TOUCHDOWN.horizontal} />
+        <Read label={c.v[1] > 0.05 ? 'Rising' : 'Descending'} value={`${num(Math.abs(c.v[1]), 1)} m/s`} alert={cruise === null && m.clearance < 40 && -c.v[1] > m.rules.touchdown.vertical} />
+        <Read label="Sideways" value={`${num(drift, 1)} m/s`} alert={cruise === null && m.clearance < 25 && drift > m.rules.touchdown.horizontal} />
         <Read label="Slope in ring" value={`${num(slope, 1)}°`} alert={slope >= FLAT} />
         {Number.isFinite(m.hoverTime) && (
           <div className={`af-read am-fuel ${m.hoverTime < (m instanceof MoonMission ? 45 : 20) ? 'alert' : ''}`}>
@@ -288,7 +290,7 @@ function Reads({ m }: { m: Mission }) {
       <div className="af-reads">
         <Read label="Height" value={dist(Math.max(0, m.clearance))} />
         <Read label="Speed" value={`${num(m.speed)} m/s`} />
-        {inAir && <Read label="Mach" value={num(m.mach, 1)} alert={m.step === 'entry' && m.mach < 2.2} />}
+        {inAir && <Read label="Mach" value={num(m.mach, 1)} alert={m.step === 'entry' && m.mach < m.rules.mach} />}
         {inAir && <Read label="Peak braking" value={`${num(m.maxG, 1)} g`} />}
         {m.step === 'braking' && <Read label="To the site" value={dist(Math.max(0, m.range))} />}
       </div>
@@ -318,10 +320,10 @@ function Hold({ engine, k, className = 'af-press', children }: { engine: MoonEng
 function Keys({ engine, rise = false }: { engine: MoonEngine; rise?: boolean }) {
   return (
     <div className="am-keys">
-      <Hold engine={engine} k="KeyA">A</Hold>
-      <div><Hold engine={engine} k="KeyW">W</Hold><Hold engine={engine} k="KeyS">S</Hold></div>
-      <Hold engine={engine} k="KeyD">D</Hold>
-      {rise && <div><Hold engine={engine} k="KeyR">R</Hold><Hold engine={engine} k="KeyF">F</Hold></div>}
+      <Hold engine={engine} k="KeyA"><KeyName of="A" /></Hold>
+      <div><Hold engine={engine} k="KeyW"><KeyName of="W" /></Hold><Hold engine={engine} k="KeyS"><KeyName of="S" /></Hold></div>
+      <Hold engine={engine} k="KeyD"><KeyName of="D" /></Hold>
+      {rise && <div><Hold engine={engine} k="KeyR"><KeyName of="R" /></Hold><Hold engine={engine} k="KeyF"><KeyName of="F" /></Hold></div>}
     </div>
   );
 }

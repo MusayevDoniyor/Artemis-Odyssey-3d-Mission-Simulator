@@ -1,3 +1,5 @@
+import { counts, rules } from '../game/level';
+import { codeOf } from '../game/keys';
 import { startWithSpace } from '../game/start';
 import { INSERTION, SLS } from '../sim/artemis2/constants';
 import { DROGUE_ALTITUDE, MAIN_ALTITUDE } from '../sim/artemis2/entry';
@@ -92,7 +94,7 @@ export class Engine {
 
   brief(assist: Assist) {
     soundSynth.init();
-    this.begin(new Mission(assist));
+    this.begin(new Mission(assist, rules()));
     this.checkpoint = this.restartAt = null;
     this.screen = 'briefing';
     this.notify();
@@ -103,7 +105,7 @@ export class Engine {
   }
   resume(from: { label: string; state: MissionSnapshot }) {
     soundSynth.init();
-    this.begin(Mission.restore(from.state));
+    this.begin(Mission.restore(from.state, rules()));
     this.checkpoint = this.restartAt = from;
     this.screen = 'flight';
     this.notify();
@@ -265,7 +267,7 @@ export class Engine {
     if (e.target instanceof HTMLInputElement) return;
     if (this.screen === 'title') startWithSpace(e);
     if (this.screen !== 'flight') return;
-    const k = e.code;
+    const k = codeOf(e);
     const flightKey = ['Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k);
     if (flightKey) e.preventDefault();
     if (e.repeat) return;
@@ -287,7 +289,7 @@ export class Engine {
     else if (k === 'Escape' || k === 'KeyP' || k === 'KeyO') this.togglePause();
   };
   private onKeyUp = (e: KeyboardEvent) => {
-    this.keys.delete(e.code);
+    this.keys.delete(codeOf(e));
     if (e.code === 'Space') {
       this.fireLock = false;
       // A focused button would otherwise be clicked by the same key that flies the ship.
@@ -459,7 +461,7 @@ export class Engine {
     soundSynth.hush();
     if (r.success) {
       soundSynth.playSuccess();
-      this.saved = { best: { ...this.saved.best, [assist]: Math.max(this.saved.best[assist] ?? 0, r.score) }, checkpoint: null };
+      this.saved = { best: counts(this.mission.rules) ? { ...this.saved.best, [assist]: Math.max(this.saved.best[assist] ?? 0, r.score) } : this.saved.best, checkpoint: null };
       save(this.saved);
     } else soundSynth.playCrash();
     this.view = 'ship';

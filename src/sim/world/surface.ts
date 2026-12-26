@@ -430,7 +430,7 @@ export class Surface {
     });
     const poles = gates.flatMap(([gx, gz], i) => [-1, 1].map((k) => ({ x: gx - Math.sin(ways[i]) * k * (GATE_WIDTH / 2), z: gz + Math.cos(ways[i]) * k * (GATE_WIDTH / 2), down: false })));
     this.race = { gates, ways, poles, next: 0, time: 0, done: false };
-    this.say('Go! Hold R for full power.');
+    this.say('Go! Hold {R} for full power.');
     return true;
   }
   private runRace(h: number): void {

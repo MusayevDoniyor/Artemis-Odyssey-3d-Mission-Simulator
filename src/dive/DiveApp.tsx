@@ -1,3 +1,5 @@
+import { LevelPicker } from '../game/level';
+import { Key } from '../game/keys';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { MenuKeys } from '../game/SettingsWindow';
 import { PhotoBar } from '../game/PhotoBar';
@@ -80,6 +82,7 @@ function Title({ engine, id }: { engine: DiveEngine; id: GiantId }) {
           <a key={w} className="af-choice" href={`?mission=dive&world=${w}`}><b>{GIANTS[w].name}</b><span>{engine.saved.visited.includes(w) ? 'Your probe fell here' : 'Go here instead'}</span></a>
         ))}
       </div>
+      <LevelPicker fact={(r) => `The probe is built for ${Math.round(GIANTS[id].maxG * r.probe)} g.`} />
       <p className="af-note">Air pressure, temperature and gravity follow NASA’s fact sheets. Cloud depths come from models. Not a NASA product. <a href="?mission=free">Other worlds</a></p>
     </main>
   );
@@ -88,7 +91,7 @@ function Keys() {
   return (
     <dl className="af-keys">
       <dt><kbd>Space</kbd></dt><dd>The next order, or skip ahead</dd>
-      <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Flatter, steeper</dd>
+      <dt><Key of="A" /> <Key of="D" /></dt><dd>Flatter, steeper</dd>
       <dt><kbd>Shift</kbd></dt><dd>Look with the mouse without holding a button. Press again to free it</dd>
       <MenuKeys />
     </dl>
@@ -103,23 +106,23 @@ function Hud({ engine, m, step }: { engine: DiveEngine; m: Dive; step: Exclude<D
       <div className="af-reads">
         <Read label="Entry angle" value={`${m.angle.toFixed(1)}°`} />
         <Read label="Forecast" value={m.plan.skips ? 'skips off' : `${m.plan.peak.toFixed(0)} g`} alert={!m.plan.ok} />
-        <Read label="Probe is built for" value={`${m.planet.maxG} g`} />
+        <Read label="Probe is built for" value={`${m.maxG} g`} />
       </div>
       <div className="am-keys">
         <button className="af-press" aria-label="Flatter" onClick={() => engine.steer(-1)}>A</button>
         <button className="af-press" aria-label="Steeper" onClick={() => engine.steer(1)}>D</button>
       </div>
-      {!m.plan.ok && <button className="am-extra" onClick={() => engine.risk()}>Drop anyway <kbd>F</kbd></button>}
+      {!m.plan.ok && <button className="am-extra" onClick={() => engine.risk()}>Drop anyway <Key of="F" /></button>}
     </>
   ) : (
     <>
       <div className="af-reads">
         <Read label="Speed" value={m.s.v > 3000 ? `${(m.s.v / 1000).toFixed(1)} km/s` : `${m.s.v.toFixed(0)} m/s`} />
-        {step === 'entry' ? <Read label="Load" value={`${m.load.toFixed(0)} g`} alert={m.load > m.planet.maxG * 0.8} /> : <Read label="Pressure" value={`${bar.toFixed(bar < 10 ? 2 : 1)} bar`} />}
+        {step === 'entry' ? <Read label="Load" value={`${m.load.toFixed(0)} g`} alert={m.load > m.maxG * 0.8} /> : <Read label="Pressure" value={`${bar.toFixed(bar < 10 ? 2 : 1)} bar`} />}
         <Read label="Air" value={`${(t - 273.15).toFixed(0)} °C`} />
         {falling && <Read label="Battery" value={`${Math.ceil(m.battery / 60)} min`} alert={m.battery < 600} />}
       </div>
-      {step === 'sink' && !m.cutNow && <button className="am-extra" onClick={() => engine.cut()}>Cut the parachute now <kbd>F</kbd></button>}
+      {step === 'sink' && !m.cutNow && <button className="am-extra" onClick={() => engine.cut()}>Cut the parachute now <Key of="F" /></button>}
     </>
   );
   return (
@@ -162,7 +165,7 @@ function Debrief({ engine }: { engine: DiveEngine }) {
     </>
   );
   return (
-    <Report title={loss ? loss.title : `${m.planet.name}, measured`} rows={r.rows} score={r.score} actions={actions}>
+    <Report title={loss ? loss.title : `${m.planet.name}, measured`} on={m.rules} lost={!!loss} rows={r.rows} score={r.score} actions={actions}>
       {loss ? <><p>{loss.text}</p><p className="af-next"><b>Next time</b> {loss.next}</p></>
         : <p>The probe sent its last numbers from {m.air.bar.toFixed(1)} bar and {(m.air.t - 273.15).toFixed(0)} °C. It melts and becomes part of the planet.</p>}
     </Report>

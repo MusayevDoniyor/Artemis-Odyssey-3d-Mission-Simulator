@@ -1,6 +1,7 @@
 /** Any rocket from the pad to a 200 km orbit: staging, steering, and the ways it can fail. */
 import { airDensity, clamp, DEG, EARTH, G0 } from '../artemis2/constants';
 import { elements } from '../artemis2/gravity';
+import { RULES, type Rules } from '../common/rules';
 import { fade, massAbove, thrustToWeight, type RocketSpec } from './spec';
 
 export type Failure = 'weak' | 'aero' | 'impact' | 'empty';
@@ -45,12 +46,16 @@ export class RocketFlight {
   coast = 0;
   result: { success: boolean; failure: Failure | null } | null = null;
 
-  constructor(readonly spec: RocketSpec, readonly turn = TURN.usual) {
+  constructor(readonly spec: RocketSpec, readonly turn = TURN.usual, readonly rules: Rules = RULES.normal) {
     this.prop = spec.stages.map((s) => s.prop);
     this.straps = !!spec.straps;
     this.strapProp = spec.straps ? spec.straps.prop * spec.straps.count : 0;
     this.covered = spec.shed > 0;
     if (thrustToWeight(spec) < 1.02) this.result = { success: false, failure: 'weak' };
+  }
+  /** Load that breaks this rocket. */
+  get maxLoad(): number {
+    return MAX_LOAD * this.rules.hull;
   }
   get altitude(): number {
     return this.r - EARTH.radius;
@@ -139,7 +144,7 @@ export class RocketFlight {
 
     if (this.perigee > HELD) this.end(null);
     else if (this.r < EARTH.radius && this.t > 5) this.end('impact');
-    else if (this.load > MAX_LOAD) this.end('aero');
+    else if (this.load > this.maxLoad) this.end('aero');
     else if (this.stage === spec.stages.length - 1 && this.prop[this.stage] === 0) this.end('empty');
   }
   private end(failure: Failure | null) {
@@ -177,8 +182,8 @@ export function steer(f: RocketFlight): Controls {
   return { turn: f.coast > 0 ? 0 : clamp((g.pitch - f.pitch) * 1.5, -1, 1), throttle: clamp((g.throttle - f.throttle) * 10, -1, 1) };
 }
 /** Flies to the end with nobody aboard. */
-export function rehearse(spec: RocketSpec, turn: number): RocketFlight {
-  const f = new RocketFlight(spec, turn);
+export function rehearse(spec: RocketSpec, turn: number, rules?: Rules): RocketFlight {
+  const f = new RocketFlight(spec, turn, rules);
   while (!f.result && f.t < 1_500) {
     f.act();
     f.step(steer(f), 0.1);
@@ -186,8 +191,8 @@ export function rehearse(spec: RocketSpec, turn: number): RocketFlight {
   return f;
 }
 /** The flight computer tries several climbs and keeps the one that leaves the most fuel. */
-export function plan(spec: RocketSpec): { turn: number; flight: RocketFlight } {
+export function plan(spec: RocketSpec, rules?: Rules): { turn: number; flight: RocketFlight } {
   const spare = (f: RocketFlight) => (f.result?.success ? 1e9 : 0) + (f.result?.success ? massLeft(f) : f.perigee);
-  return TURN.tries.map((turn) => ({ turn, flight: rehearse(spec, turn) })).reduce((a, b) => (spare(b.flight) > spare(a.flight) ? b : a));
+  return TURN.tries.map((turn) => ({ turn, flight: rehearse(spec, turn, rules) })).reduce((a, b) => (spare(b.flight) > spare(a.flight) ? b : a));
 }
 const massLeft = (f: RocketFlight) => f.prop.slice(f.stage).reduce((a, b) => a + b, 0);

@@ -91,8 +91,8 @@ const lose = (s: AscentState, loss: AscentLoss) => {
   s.loss = loss;
 };
 
-/** Advances the ascent by a small fixed step (use dt <= 0.05 s). Mutates `s`. */
-export function stepAscent(s: AscentState, input: AscentInput, dt: number): void {
+/** Advances the ascent by a small fixed step (use dt <= 0.05 s). `patience` is how many seconds of too much thrust it bears. Mutates `s`. */
+export function stepAscent(s: AscentState, input: AscentInput, dt: number, patience = 5): void {
   if (s.status !== 'flying') return;
   s.pitch = clamp(s.pitch + input.pitch * 2.2 * dt, -20, 120);
   s.throttle = clamp(s.throttle + input.throttle * 0.12 * dt, SLS.minThrottle, 1);
@@ -139,7 +139,7 @@ export function stepAscent(s: AscentState, input: AscentInput, dt: number): void
 
   if (s.r < EARTH.radius && s.t > 5) lose(s, 'impact');
   else if (s.qAlpha > s.loadLimit) lose(s, 'aero');
-  else if (s.overG > 5) lose(s, 'overG');
+  else if (s.overG > patience) lose(s, 'overG');
   else if (s.coreProp <= 0) cutoff(s);
 }
 

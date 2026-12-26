@@ -2,6 +2,7 @@
  * A probe falling into a planet that has no ground. Atmospheres follow NASA's planetary fact sheets;
  * the probe is Galileo's, which entered Jupiter in 1995 and went silent at 22 bar.
  */
+import { RULES, type Rules } from '../common/rules';
 import { clamp, DEG, G0 } from '../artemis2/constants';
 
 export type GiantId = 'jupiter' | 'saturn' | 'uranus' | 'neptune';
@@ -115,7 +116,7 @@ function fall(p: Giant, s: Fall, mass: number, area: number, h: number): number 
 const entry = (p: Giant, angle: number): Fall => ({ z: heightOf(p, TOP), v: p.escape * 1.01 - p.spin, tilt: angle * DEG });
 
 export interface Forecast { peak: number; skips: boolean; ok: boolean }
-export function forecast(p: Giant, angle: number): Forecast {
+export function forecast(p: Giant, angle: number, limit = p.maxG): Forecast {
   const s = entry(p, angle);
   const top = s.z;
   let peak = 0;
@@ -123,7 +124,7 @@ export function forecast(p: Giant, angle: number): Forecast {
     peak = Math.max(peak, fall(p, s, PROBE.mass, PROBE.front, 0.05));
     if (s.tilt < 0 && s.z > top) return { peak, skips: true, ok: false };
   }
-  return { peak, skips: false, ok: peak < p.maxG * 0.8 };
+  return { peak, skips: false, ok: peak < limit * 0.8 };
 }
 
 export type DiveStep = 'aim' | 'entry' | 'chute' | 'shield' | 'sink' | 'plunge' | 'done';
@@ -153,11 +154,15 @@ export class Dive {
   log: Array<{ text: string; tone: 'info' | 'bad' }> = [];
   private top: number;
 
-  constructor(readonly id: GiantId) {
+  constructor(readonly id: GiantId, readonly rules: Rules = RULES.normal) {
     this.planet = GIANTS[id];
-    this.plan = forecast(this.planet, this.angle);
+    this.plan = forecast(this.planet, this.angle, this.maxG);
     this.s = entry(this.planet, this.angle);
     this.top = this.s.z;
+  }
+  /** Load that crushes this probe, g. */
+  get maxG(): number {
+    return Math.round(this.planet.maxG * this.rules.probe);
   }
   get air() {
     return airAt(this.planet, this.s.z);
@@ -175,12 +180,12 @@ export class Dive {
   steer(dir: number): void {
     if (this.step !== 'aim') return;
     this.angle = clamp(this.angle + dir * ANGLE.step, ANGLE.min, ANGLE.max);
-    this.plan = forecast(this.planet, this.angle);
+    this.plan = forecast(this.planet, this.angle, this.maxG);
   }
   /** The middle of the angles that work. */
   safeAngle(): number {
     const good: number[] = [];
-    for (let a = ANGLE.min; a <= ANGLE.max; a += ANGLE.step) if (forecast(this.planet, a).ok) good.push(a);
+    for (let a = ANGLE.min; a <= ANGLE.max; a += ANGLE.step) if (forecast(this.planet, a, this.maxG).ok) good.push(a);
     return good[Math.floor(good.length / 2)];
   }
 
@@ -189,7 +194,7 @@ export class Dive {
       case 'aim':
         if (!this.plan.ok) {
           this.angle = this.safeAngle();
-          this.plan = forecast(this.planet, this.angle);
+          this.plan = forecast(this.planet, this.angle, this.maxG);
           return true;
         }
         return this.release();
@@ -242,7 +247,7 @@ export class Dive {
     const { bar } = this.air;
     if (step === 'entry' || step === 'chute') {
       this.peak = Math.max(this.peak, this.load);
-      if (this.load > this.planet.maxG) return this.lose('crushedByG');
+      if (this.load > this.maxG) return this.lose('crushedByG');
       if (s.tilt < 0 && s.z > this.top) return this.lose('skipped');
       if (step === 'entry' && this.mach < 1.6) {
         this.step = 'chute';

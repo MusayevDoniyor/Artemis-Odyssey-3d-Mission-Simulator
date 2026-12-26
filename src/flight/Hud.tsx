@@ -1,9 +1,11 @@
+import { limits } from '../game/level';
+import { hint, Key, KeyName } from '../game/keys';
 import { PhotoButton } from '../game/PhotoBar';
 import { MissionsLink, SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ascentGuide } from '../sim/artemis2/ascent';
 import { clamp, DEG, EARTH, SLS } from '../sim/artemis2/constants';
-import { DROGUE_ALTITUDE, LIMIT_G, MAIN_ALTITUDE, RECOVERY_RANGE } from '../sim/artemis2/entry';
+import { DROGUE_ALTITUDE, MAIN_ALTITUDE, RECOVERY_RANGE } from '../sim/artemis2/entry';
 import { altitude, burnDuration, moonRange, planDeltaV, type Prediction } from '../sim/artemis2/flight';
 import { elements } from '../sim/artemis2/gravity';
 import { CORRIDOR, DOSE_LIMIT, FLYBY, STORM, type Mission } from '../sim/artemis2/mission';
@@ -36,15 +38,15 @@ export function Hud({ engine }: { engine: Engine }) {
       <section className="af-step" aria-live="polite">
         <Route step={step} />
         <h2>{text.title}</h2>
-        <p>{text.goal}</p>
-        {cadet && <p className="af-how">{text.how}</p>}
+        <p>{limits(text.goal, m.rules)}</p>
+        {cadet && <p className="af-how">{hint(text.how)}</p>}
         <button className="af-link" aria-expanded={help} onClick={() => setHelp(!help)}>{help ? 'Hide the physics' : 'Why?'}</button>
         {help && <p className="af-why">{text.why}</p>}
       </section>
 
       <TimeBar engine={engine} />
-      {danger && <p className="af-log bad" role="alert">{danger}</p>}
-      {fresh && !danger && <p className={`af-log ${last.tone}`} role="status">{last.text}</p>}
+      {danger && <p className="af-log bad" role="alert">{hint(danger)}</p>}
+      {fresh && !danger && <p className={`af-log ${last.tone}`} role="status">{hint(last.text)}</p>}
 
       {(m.phase === 'pad' || m.phase === 'ascent') && <AscentPanel engine={engine} />}
       {m.phase === 'orbit' && <OrbitPanel engine={engine} />}
@@ -97,13 +99,13 @@ function Route({ step }: { step: Step }) {
 function warning(m: Mission): string | null {
   const a = m.ascent;
   if (m.phase === 'ascent') {
-    if (a.qAlpha > a.loadLimit * 0.55) return a.alpha > 0 ? 'Too much side load. Tilt back with A' : 'Too much side load. Tilt over with D';
-    if (a.g > SLS.maxG * 0.9) return 'Too much g. Hold S to throttle back';
+    if (a.qAlpha > a.loadLimit * 0.55) return a.alpha > 0 ? 'Too much side load. Tilt back with {A}' : 'Too much side load. Tilt over with {D}';
+    if (a.g > SLS.maxG * 0.9) return 'Too much g. Hold {S} to throttle back';
   }
   if (m.phase === 'entry' && m.entry) {
     const e = m.entry;
-    if (e.g > LIMIT_G * 0.8) return 'Load near the limit. Lift up with A';
-    if (!Number.isFinite(e.predictedRange) && e.drogue === 0) return 'Skipping out. Lift down with D';
+    if (e.g > m.rules.entryG * 0.8) return 'Load near the limit. Lift up with {A}';
+    if (!Number.isFinite(e.predictedRange) && e.drogue === 0) return 'Skipping out. Lift down with {D}';
     if (e.altitude < 4500 && e.drogue === 0) return 'Open the parachutes now';
   }
   return null;
@@ -237,19 +239,19 @@ function AscentPanel({ engine }: { engine: Engine }) {
         <Bar label="G-load" value={a.g} limit={SLS.maxG} max={6} text={`${num(a.g, 1)} g`} />
         <Bar label="Throttle" value={a.throttle} limit={9} max={1} text={`${num(a.throttle * 109)}%`} />
         <Bar label="Core fuel" value={a.coreProp / SLS.coreProp} limit={9} max={1} text={`${num((a.coreProp / SLS.coreProp) * 100)}%`} />
-        <div className="af-throttle"><Press engine={engine} control="down" cue={flying && a.throttle - g.throttle > 0.03}>S less</Press><Press engine={engine} control="up" cue={flying && g.throttle - a.throttle > 0.03}>W more</Press></div>
+        <div className="af-throttle"><Press engine={engine} control="down" cue={flying && a.throttle - g.throttle > 0.03}><KeyName of="S" /> less</Press><Press engine={engine} control="up" cue={flying && g.throttle - a.throttle > 0.03}><KeyName of="W" /> more</Press></div>
       </div>
     </section>
     <section className="af-panel af-corner right">
       <div className="af-steer">
-        <Press engine={engine} control="left" cue={flying && a.pitch - g.pitch > 1.5}>A</Press>
+        <Press engine={engine} control="left" cue={flying && a.pitch - g.pitch > 1.5}><KeyName of="A" /></Press>
         <Dial
           from={-15} to={115} needle={a.pitch} target={cadet && m.phase === 'ascent' ? g.pitch : undefined}
           path={moving ? Math.atan2(vAir, a.vr) / DEG : undefined} marks={[[0, '0'], [30, '30'], [60, '60'], [90, '90']]} value={`${num(a.pitch)}°`} label="tilt"
         />
-        <Press engine={engine} control="right" cue={flying && g.pitch - a.pitch > 1.5}>D</Press>
+        <Press engine={engine} control="right" cue={flying && g.pitch - a.pitch > 1.5}><KeyName of="D" /></Press>
       </div>
-      <button className="af-quiet af-auto" aria-pressed={engine.autopilot} onClick={() => engine.toggleAutopilot()}><kbd>G</kbd> {engine.autopilot ? 'Autopilot is flying' : 'Autopilot off'}</button>
+      <button className="af-quiet af-auto" aria-pressed={engine.autopilot} onClick={() => engine.toggleAutopilot()}><Key of="G" /> {engine.autopilot ? 'Autopilot is flying' : 'Autopilot off'}</button>
       <Action engine={engine} label={engine.countdown !== null ? 'Skip the count' : label} ready={m.phase === 'pad' || cue !== 'none'} />
     </section>
     </>
@@ -402,7 +404,7 @@ function OrbitPanel({ engine }: { engine: Engine }) {
             </div>
             {next && !cadet && planDeltaV(plan) > 0 && (
               <button className={onCourse(m, engine.planned?.prediction ?? null) ? 'af-go' : 'af-quiet'} disabled={m.warpTarget !== null} onClick={() => engine.jump()}>
-                {m.warpTarget !== null ? 'On the way' : 'Go to ignition'} <kbd>N</kbd>
+                {m.warpTarget !== null ? 'On the way' : 'Go to ignition'} <Key of="N" />
               </button>
             )}
             <p className="af-note">{num(burnDuration(f, planDeltaV(plan)))} s burn. {num(m.deltaVLeft)} m/s in the tanks.</p>
@@ -433,12 +435,12 @@ function OrbitPanel({ engine }: { engine: Engine }) {
             <div className="af-row">
               {m.assist === 'engineer' && (
                 <>
-                  <Press engine={engine} control="left">A</Press>
-                  <Press engine={engine} control="right">D</Press>
+                  <Press engine={engine} control="left"><KeyName of="A" /></Press>
+                  <Press engine={engine} control="right"><KeyName of="D" /></Press>
                 </>
               )}
               {!cadet && <button className="af-quiet" aria-pressed={m.holdAttitude} disabled={!m.holdAttitude && m.assist === 'engineer' && m.pointingError > 5} onClick={() => engine.toggleHold()}>
-                Hold attitude <kbd>T</kbd>
+                Hold attitude <Key of="T" />
               </button>}
               <button
                 className={`af-action ${moment || m.burning ? 'ready' : ''}`}
@@ -451,7 +453,7 @@ function OrbitPanel({ engine }: { engine: Engine }) {
           <>
             {!cadet && (step === 'dropStage' || m.canDropModule) && <Action engine={engine} label="Separate" ready />}
             {!cadet && calm && next && (
-              <button className="af-action ready" onClick={() => engine.jump()}>Jump to {next.label} <kbd>N</kbd></button>
+              <button className="af-action ready" onClick={() => engine.jump()}>Jump to {next.label} <Key of="N" /></button>
             )}
           </>
         )}
@@ -471,7 +473,7 @@ function StormPanel({ engine }: { engine: Engine }) {
       <h3>{wait > 0 ? `Protons arrive in ${clock(wait)}` : `Storm ends in ${clock(s.start + STORM.duration - m.time)}`}</h3>
       <Bar label="Crew dose" value={m.dose} limit={DOSE_LIMIT} max={DOSE_LIMIT * 1.4} text={`${num(m.dose)} mSv`} />
       {setup === null ? m.assist === 'engineer' && (
-        <button className="af-go" onClick={() => m.takeShelter()}>Build the shelter <kbd>E</kbd></button>
+        <button className="af-go" onClick={() => m.takeShelter()}>Build the shelter <Key of="E" /></button>
       ) : (
         <p className="af-note">{setup > 0 ? `Shelter ready in ${clock(setup)}` : 'Crew inside. Engines are locked until the storm ends.'}</p>
       )}
@@ -510,7 +512,7 @@ function EntryPanel({ engine }: { engine: Engine }) {
         <Readout label="Heat" value={`${num(e.heat / 1e6, 2)} MW/m²`} />
       </div>
       <div className="af-bars">
-        <Bar label="G-load" value={e.g} limit={LIMIT_G} max={12} text={`${num(e.g, 1)} g`} />
+        <Bar label="G-load" value={e.g} limit={m.rules.entryG} max={m.rules.entryG * 1.2} text={`${num(e.g, 1)} g`} />
         <div className="af-land">
           <span>Landing point</span>
           <div><u /><i style={{ left: `${spot * 100}%` }} /></div>
@@ -521,12 +523,12 @@ function EntryPanel({ engine }: { engine: Engine }) {
     <section className="af-panel af-corner right">
       {e.drogue === 0 && (
         <div className="af-steer">
-          <Press engine={engine} control="left" cue={steering && e.bank - want > 4}>A</Press>
+          <Press engine={engine} control="left" cue={steering && e.bank - want > 4}><KeyName of="A" /></Press>
           <Dial from={0} to={180} needle={e.bank} target={steering ? want : undefined} marks={[[0, 'lift up'], [90, '90'], [180, 'lift down']]} value={`${num(e.bank)}°`} label="roll" />
-          <Press engine={engine} control="right" cue={steering && want - e.bank > 4}>D</Press>
+          <Press engine={engine} control="right" cue={steering && want - e.bank > 4}><KeyName of="D" /></Press>
         </div>
       )}
-      {e.drogue === 0 && <button className="af-quiet af-auto" aria-pressed={engine.autopilot} onClick={() => engine.toggleAutopilot()}><kbd>G</kbd> {engine.autopilot ? 'Autopilot is flying' : 'Autopilot off'}</button>}
+      {e.drogue === 0 && <button className="af-quiet af-auto" aria-pressed={engine.autopilot} onClick={() => engine.toggleAutopilot()}><Key of="G" /> {engine.autopilot ? 'Autopilot is flying' : 'Autopilot off'}</button>}
       <Action engine={engine} label={engine.pace()?.label ?? (e.drogue === 0 ? 'Drogues' : 'Mains')} ready={cadet && cue} />
     </section>
     </>

@@ -1,8 +1,10 @@
+import { counts, rules } from '../game/level';
+import { codeOf } from '../game/keys';
 import { startWithSpace } from '../game/start';
 import { soundSynth, type MusicTrackId } from '../game/audio';
 import { MoonMission, type Assist, type MoonInput, type Site } from '../sim/lunar/mission';
 import type { MoonSnapshot } from '../sim/lunar/mission';
-import { CHUTE_MACH, Expedition, type ExSite, type ExSnapshot } from '../sim/world/expedition';
+import { Expedition, type ExSite, type ExSnapshot } from '../sim/world/expedition';
 import { RELICS, type RelicId } from '../sim/world/relics';
 import { MODES } from '../sim/world/rover';
 import { FLAT } from '../sim/world/descent';
@@ -155,10 +157,10 @@ export class MoonEngine {
       if (this.retry) this.resume(this.retry);
       return;
     }
-    this.begin(this.mode === 'moon' ? new MoonMission(assist, this.moonSite()) : new Expedition('mars', assist, this.worldSite()), null);
+    this.begin(this.mode === 'moon' ? new MoonMission(assist, this.moonSite(), rules()) : new Expedition('mars', assist, this.worldSite(), rules()), null);
   }
   resume(from: Checkpoint) {
-    this.begin(this.mode === 'moon' ? MoonMission.restore(from.state as MoonSnapshot, this.moonSite()) : Expedition.restore(from.state as ExSnapshot, this.worldSite()), from);
+    this.begin(this.mode === 'moon' ? MoonMission.restore(from.state as MoonSnapshot, this.moonSite(), rules()) : Expedition.restore(from.state as ExSnapshot, this.worldSite(), rules()), from);
   }
   /** Free flight: builds the ground at the chosen place and arrives above it. */
   async travel(order: SiteOrder, place: string, assist: Assist, relic?: RelicId) {
@@ -178,7 +180,7 @@ export class MoonEngine {
       this.land = land;
       this.place = place;
       this.relic = relic;
-      const m = new Expedition('free', assist, this.worldSite());
+      const m = new Expedition('free', assist, this.worldSite(), rules());
       this.begin(m, { label: 'Orbit', state: m.snapshot() });
     } catch {
       this.error = 'The ground could not be built. Check your connection and try again.';
@@ -262,7 +264,7 @@ export class MoonEngine {
       case 'orbit':
         return space(m.kind === 'mars' ? 'Enter the air' : 'Go down');
       case 'entry':
-        return cadet || m.mach > CHUTE_MACH ? skip(24) : space('Open the parachute');
+        return cadet || m.mach > m.rules.mach ? skip(24) : space('Open the parachute');
       case 'chute':
         return cadet || m.clearance > 2_900 ? skip(12) : space('Drop and light the rockets', m.clearance < 2_500);
       case 'braking':
@@ -394,7 +396,7 @@ export class MoonEngine {
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.screen === 'title') startWithSpace(e);
     if (e.ctrlKey || e.metaKey || e.altKey || this.screen !== 'flight') return;
-    const k = e.code;
+    const k = codeOf(e);
     if (this.paused && k !== 'Escape' && k !== 'KeyP') return;
     if (k === 'Space' && !e.repeat && (this.aftermath !== null || (this.curtain && this.hidden < Infinity))) {
       e.preventDefault();
@@ -423,7 +425,7 @@ export class MoonEngine {
     this.notify();
   };
   private onKeyUp = (e: KeyboardEvent) => {
-    this.keys.delete(e.code);
+    this.keys.delete(codeOf(e));
     // A focused button would otherwise be clicked by the same key that flies the ship.
     if (e.code === 'Space' && this.screen === 'flight' && !this.paused) e.preventDefault();
   };
@@ -584,7 +586,7 @@ export class MoonEngine {
     if (r.success) {
       soundSynth.playSuccess();
       if (this.mode !== 'free') {
-        this.saved = { ...this.saved, best: { ...this.saved.best, [m.assist]: Math.max(this.saved.best[m.assist] ?? 0, r.score) }, checkpoint: null };
+        this.saved = { ...this.saved, best: counts(m.rules) ? { ...this.saved.best, [m.assist]: Math.max(this.saved.best[m.assist] ?? 0, r.score) } : this.saved.best, checkpoint: null };
         save(this.mode, this.saved);
       }
     } else if (r.cause !== 'missed' && r.cause !== 'stranded') soundSynth.playCrash();

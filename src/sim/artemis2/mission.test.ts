@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ascentGuide, createAscent, cutoff, separateBoosters, stepAscent } from './ascent';
-import { EARTH, G0, MOON, ORION } from './constants';
+import { RULES } from '../common/rules';
+import { EARTH, G0, MOON, ORION, SLS } from './constants';
 import { createEntry, stepEntry, deployChute } from './entry';
 import { coast, engineFor, fire, planDeltaV, predict, type FlightState } from './flight';
 import { elements, moonPosition } from './gravity';
@@ -36,8 +37,8 @@ test('engines: Δv follows the rocket equation and an empty tank gives none', ()
   assert.ok(Math.abs(elements(s.x, s.y, s.vx, s.vy).energy / energy - 1) < 1e-5);
 });
 
-test('ascent: following the flight director reaches the insertion orbit within limits', () => {
-  const s = createAscent();
+for (const level of ['normal', 'hard'] as const) test(`${level}: an engineer who follows the flight director reaches the insertion orbit within limits`, () => {
+  const s = createAscent(SLS.maxQAlpha * RULES[level].hull);
   while (s.status === 'flying' && s.t < 700) {
     const g = ascentGuide(s);
     if (g.cue === 'separate') separateBoosters(s);

@@ -1,5 +1,6 @@
 /** A launch as the player sees it: countdown, autopilot, orders and the report at the end. */
 import { clamp } from '../artemis2/constants';
+import { RULES, type Rules } from '../common/rules';
 import { plan, RocketFlight, steer, type Controls, type Failure } from './flight';
 import { massAbove, type RocketSpec } from './spec';
 
@@ -19,8 +20,8 @@ export class Launch {
   private late = 0;
   private told = new Set<string>();
 
-  constructor(readonly spec: RocketSpec) {
-    this.flight = new RocketFlight(spec, plan(spec).turn);
+  constructor(readonly spec: RocketSpec, rules: Rules = RULES.normal) {
+    this.flight = new RocketFlight(spec, plan(spec, rules).turn, rules);
   }
   private say(text: string, tone: 'info' | 'bad' = 'info') {
     this.log.push({ text, tone });
@@ -46,7 +47,7 @@ export class Launch {
   }
   swapPilot(): void {
     this.autopilot = !this.autopilot;
-    this.say(this.autopilot ? 'The autopilot steers.' : 'You steer. A and D tilt, W and S change the throttle.');
+    this.say(this.autopilot ? 'The autopilot steers.' : 'You steer. {A} and {D} tilt, {W} and {S} change the throttle.');
   }
   advance(dt: number, hands: Controls): void {
     if (this.result) return;

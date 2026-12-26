@@ -1,3 +1,4 @@
+import { codeOf } from '../game/keys';
 import { startWithSpace } from '../game/start';
 import { soundSynth, type MusicTrackId } from '../game/audio';
 import type { MouseLook } from '../game/look';
@@ -133,7 +134,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.screen === 'title') startWithSpace(e);
     if (e.ctrlKey || e.metaKey || e.altKey || this.screen !== 'flight') return;
-    const k = e.code;
+    const k = codeOf(e);
     if (this.paused && k !== 'Escape' && k !== 'KeyP') return;
     if (KEYS.has(k)) e.preventDefault();
     if (e.repeat) return;
@@ -144,7 +145,7 @@ export abstract class Cabin<M extends CabinMission, S extends CabinScene> {
     else this.key(k);
   };
   private onKeyUp = (e: KeyboardEvent) => {
-    this.keys.delete(e.code);
+    this.keys.delete(codeOf(e));
     // A focused button would otherwise be clicked by the same key that flies the ship.
     if (e.code === 'Space' && this.screen === 'flight' && !this.paused) e.preventDefault();
   };

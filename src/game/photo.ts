@@ -1,3 +1,4 @@
+import { codeOf } from './keys';
 import * as THREE from 'three';
 import { behind, type MouseLook } from './look';
 
@@ -121,7 +122,7 @@ export class PhotoCamera {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.code;
+    const k = codeOf(e);
     if (k === 'Space' || MOVES.includes(k)) e.preventDefault();
     e.stopImmediatePropagation();
     if (MOVES.includes(k)) this.keys.add(k);
@@ -131,7 +132,7 @@ export class PhotoCamera {
     else if (k.startsWith('Shift')) this.mouse.toggle();
   };
   private onKeyUp = (e: KeyboardEvent) => {
-    this.keys.delete(e.code);
+    this.keys.delete(codeOf(e));
     // Space on a focused button would also press it.
     if (e.code === 'Space') e.preventDefault();
   };

@@ -1,3 +1,4 @@
+import { counts, rules } from '../game/level';
 import { Cabin } from '../dock/cabin';
 import { soundSynth } from '../game/audio';
 import { bestOf, keepBest } from '../hangar/store';
@@ -16,7 +17,7 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
     super(new Launch(spec), new RocketScene(canvas, spec), notify);
   }
   start() {
-    this.begin(new Launch(this.spec));
+    this.begin(new Launch(this.spec, rules()));
   }
   title() {
     this.show(new Launch(this.spec), 'title');
@@ -73,6 +74,6 @@ export class LaunchEngine extends Cabin<Launch, RocketScene> {
   }
   protected finished() {
     const r = this.mission.result!;
-    if (r.success) keepBest(this.spec.id, Math.max(bestOf(this.spec.id) ?? 0, r.score));
+    if (r.success && counts(this.mission.flight.rules)) keepBest(this.spec.id, Math.max(bestOf(this.spec.id) ?? 0, r.score));
   }
 }

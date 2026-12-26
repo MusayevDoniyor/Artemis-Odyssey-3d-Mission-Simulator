@@ -1,3 +1,4 @@
+import { Key } from '../game/keys';
 import { DEG } from '../sim/artemis2/constants';
 import { MODES, STANCES, type DriveMode, type Rover, type RoverSpec } from '../sim/world/rover';
 import type { Surface } from '../sim/world/surface';
@@ -76,9 +77,9 @@ export function Dash({ engine, s }: { engine: MoonEngine; s: Surface }) {
         {near && <Signal d={near.d} left={s.finds.filter((f) => !f.done).length} />}
       </div>
       <div className="am-switches">
-        <button aria-pressed={r.lights} disabled={!spec.lamps} onClick={() => engine.lights()}><kbd>F</kbd> Lights</button>
+        <button aria-pressed={r.lights} disabled={!spec.lamps} onClick={() => engine.lights()}><Key of="F" /> Lights</button>
         <button disabled={!spec.raise} onClick={() => engine.stance()} aria-label={`Height: ${r.stance}`}>
-          <kbd>C</kbd> Height
+          <Key of="C" /> Height
           <span className="am-steps" aria-hidden="true">{STANCES.map((k, i) => <i key={k} className={STANCES.indexOf(r.stance) >= i ? 'on' : ''} />)}</span>
         </button>
       </div>
@@ -89,7 +90,7 @@ export function Dash({ engine, s }: { engine: MoonEngine; s: Surface }) {
               <rect x="11" y="6" width="8" height="18" />
               {WHEELS[mode].map((turn, k) => <rect key={k} x="-2" y="-4" width="4" height="8" transform={`translate(${k % 2 ? 24 : 6} ${k < 2 ? 7 : 23}) rotate(${turn})`} />)}
             </svg>
-            <span><kbd>{i + 1}</kbd> {mode === 'step' && spec.legs ? 'Walk' : NAMES[mode]}</span>
+            <span><Key of={`${i + 1}`} /> {mode === 'step' && spec.legs ? 'Walk' : NAMES[mode]}</span>
           </button>
         ))}
       </div>

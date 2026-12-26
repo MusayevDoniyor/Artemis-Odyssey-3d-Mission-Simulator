@@ -1,3 +1,4 @@
+import { RULES, type Rules } from '../common/rules';
 import { clamp, DEG, G0, MOON } from '../artemis2/constants';
 import type { Dress, Stage, View } from '../world/stage';
 import { flatSpot, easyRate, flyByHand, flyToRing, stopPoint } from '../world/descent';
@@ -6,7 +7,7 @@ import { Surface, type Goal, type GoalId, type SurfaceState } from '../world/sur
 import { footing, type Ground } from './ground';
 import {
   ASCENT_DV, Body, command, deltaV, DOCKED_PROP, fly, LANDER, len, mass, measureTouchdown, ORBIT_ALTITUDE, RETURN_PROP, steerToGate,
-  TOUCHDOWN, TRANSFER_DV, turnTo, type LanderState, type Touchdown, type Vec,
+  TOUCHDOWN, touchdownLoss, TRANSFER_DV, turnTo, type LanderState, type Touchdown, type Vec,
 } from './lander';
 
 export type Assist = 'cadet' | 'engineer';
@@ -102,15 +103,15 @@ export class MoonMission implements Stage {
   private ascentLeft = ASCENT_TIME;
   private told = new Set<string>();
 
-  constructor(readonly assist: Assist, readonly site: Site) {
+  constructor(readonly assist: Assist, readonly site: Site, readonly rules: Rules = RULES.normal) {
     if (assist !== 'cadet') this.pilot = 'hand';
     this.body = new Body(site.ground, site.elevation);
     this.target = [...site.aim];
     this.craft = { t: 0, p: onArc(this.body, HIGH_ORBIT.range, HIGH_ORBIT.altitude).p, v: [0, 0, 0], axis: [0, 1, 0], prop: DOCKED_PROP, throttle: 0 };
   }
 
-  static restore(s: MoonSnapshot, site: Site): MoonMission {
-    const m = new MoonMission(s.assist, site);
+  static restore(s: MoonSnapshot, site: Site, rules?: Rules): MoonMission {
+    const m = new MoonMission(s.assist, site, rules);
     const c = structuredClone(s);
     Object.assign(m, {
       step: c.step, time: c.time, craft: c.craft, target: c.target, rate: c.rate, touchdown: c.touchdown,
@@ -182,7 +183,7 @@ export class MoonMission implements Stage {
   /** Seconds of hovering left before the return propellant is touched. */
   get hoverTime(): number {
     const flow = (mass(this.craft) * this.body.g) / (LANDER.isp * G0);
-    return (this.craft.prop - RETURN_PROP) / flow;
+    return (this.craft.prop - RETURN_PROP) / (flow * this.rules.burn);
   }
   /** Slope under a ring as wide as the landing legs. */
   slopeAt(x: number, z: number): number {
@@ -299,7 +300,7 @@ export class MoonMission implements Stage {
           this.step = 'approach';
           this.warp = 1;
           this.rate = -9;
-          this.say(this.assist === 'cadet' ? 'The computer aims at a crater wall. Move the ring.' : 'You have control. G gives it to the computer.');
+          this.say(this.assist === 'cadet' ? 'The computer aims at a crater wall. Move the ring.' : 'You have control. {G} gives it to the computer.');
         }
         break;
       }
@@ -336,11 +337,13 @@ export class MoonMission implements Stage {
 
   private approach(h: number, input: MoonInput): void {
     const c = this.craft;
+    const before = c.prop;
     if (this.pilot === 'auto') flyToRing(c, this.body, LANDER, this.target, input, h);
     else {
       this.rate = this.assist === 'cadet' ? easyRate(this.clearance, input.rise, null) : clamp(this.rate + input.rise * 3 * h, -14, 4);
       flyByHand(c, this.body, LANDER, this.rate, input, h);
     }
+    c.prop = Math.max(0, before - (before - c.prop) * this.rules.burn);
     this.milestone('fuel', this.hoverTime < 45, '45 seconds of fuel before the return reserve.', 'bad');
     this.milestone('reserve', this.hoverTime < 0, 'You are burning the fuel for the trip home.', 'bad');
     this.milestone('dust', this.clearance < 30, 'Picking up dust.');
@@ -357,8 +360,8 @@ export class MoonMission implements Stage {
     c.throttle = 0;
     c.v = [0, 0, 0];
     c.p[1] -= this.clearance;
-    if (t.vertical > TOUCHDOWN.vertical) this.lose(dry ? 'empty' : 'crash');
-    else if (t.horizontal > TOUCHDOWN.horizontal || t.slope > TOUCHDOWN.slope || t.tilt > 15) this.lose('tipped');
+    const loss = touchdownLoss(t, this.rules);
+    if (loss) this.lose(loss === 'crash' && dry ? 'empty' : loss);
     else if (deltaV(c) < ASCENT_DV + TRANSFER_DV) this.lose('stranded');
     else {
       c.axis = [0, 1, 0];

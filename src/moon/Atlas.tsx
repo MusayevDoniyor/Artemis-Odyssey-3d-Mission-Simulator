@@ -1,3 +1,4 @@
+import { LevelPicker, limits } from '../game/level';
 import { useEffect, useRef, useState } from 'react';
 import type { Assist } from '../sim/lunar/mission';
 import { GIANTS, type GiantId } from '../sim/world/giants';
@@ -82,6 +83,7 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
           <button aria-pressed={!night} onClick={() => setNight(false)}>Day</button>
           <button aria-pressed={night} onClick={() => setNight(true)}>Night, with headlights</button>
         </div>
+        <LevelPicker fact={(r) => limits('Land under [down] m/s, drifting under [drift] m/s.', r)} />
         <button className="af-go" disabled={!engine.ready} onClick={() => void engine.travel({ world: id, lat: at.lat, lon: at.lon, night }, at.name, assist, at.relic)}>
           {engine.ready ? `Go to ${at.name}` : 'Loading the ship…'}
         </button>

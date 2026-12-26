@@ -20,16 +20,23 @@ export function behind(heading: number, tilt: number): [number, number, number] 
 export class MouseLook {
   onMove: (right: number, down: number) => void = () => {};
   onLock: () => void = () => {};
+  private static all = new Set<MouseLook>();
   private dragging = false;
   private moved = -Infinity;
 
   constructor(private canvas: HTMLCanvasElement) {
+    MouseLook.all.add(this);
     canvas.addEventListener('pointerdown', this.down);
     window.addEventListener('pointerup', this.up);
     window.addEventListener('pointermove', this.move);
     document.addEventListener('pointerlockchange', this.change);
   }
+  /** Turns every view on the page as if the mouse had moved this many pixels. */
+  static turnAll(right: number, down: number) {
+    for (const look of MouseLook.all) look.turn(right, down);
+  }
   dispose() {
+    MouseLook.all.delete(this);
     this.release();
     this.canvas.removeEventListener('pointerdown', this.down);
     window.removeEventListener('pointerup', this.up);
@@ -57,10 +64,12 @@ export class MouseLook {
   private move = (e: PointerEvent) => {
     // The button may have been let go outside the window.
     if (!e.buttons) this.dragging = false;
-    if (!this.dragging && !this.locked) return;
+    if (this.dragging || this.locked) this.turn(e.movementX, e.movementY);
+  };
+  private turn(right: number, down: number) {
     this.moved = performance.now();
     const { mouse, invert } = settings();
     const speed = invert ? -mouse : mouse;
-    this.onMove(e.movementX * speed * TURN, e.movementY * speed * TILT);
-  };
+    this.onMove(right * speed * TURN, down * speed * TILT);
+  }
 }

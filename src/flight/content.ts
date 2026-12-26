@@ -19,7 +19,7 @@ export const STEPS: Record<Step, StepText> = {
   liftoff: {
     title: 'Climb out',
     goal: 'Tip the rocket slowly toward the horizon while the air is still thick.',
-    how: 'The autopilot steers. Want to fly? Press A or D and follow the orange mark. G gives it back.',
+    how: 'The autopilot steers. Want to fly? Press {A} or {D} and follow the orange mark. {G} gives it back.',
     why: 'Going up is easy. Staying up needs about 7.8 km/s sideways. Turn too fast in thick air and the side load breaks the rocket.',
   },
   boosters: {
@@ -90,8 +90,8 @@ export const STEPS: Record<Step, StepText> = {
   },
   entry: {
     title: 'Fly the entry',
-    goal: 'Use lift to land near the ship and keep the load under 10 g.',
-    how: 'The autopilot steers. A or D takes over, G gives it back. Lift up carries you farther, lift down pulls you in.',
+    goal: 'Use lift to land near the ship and keep the load under [entry] g.',
+    how: 'The autopilot steers. {A} or {D} takes over, {G} gives it back. Lift up carries you farther, lift down pulls you in.',
     why: 'The capsule flies slightly tilted, so it makes lift. Rolling it points that lift up or down. It is your only steering.',
   },
   chutes: {
@@ -111,7 +111,7 @@ export const LOSSES: Record<LossCause, { title: string; text: string; next: stri
   burnup: { title: 'The capsule burned', text: 'Heating went past what the vehicle can survive.', next: 'Aim for a return perigee between 42 and 64 km.' },
   skipOut: { title: 'Skipped off the atmosphere', text: 'The entry was too shallow. Orion bounced back to space with no fuel to try again.', next: 'Aim lower, and turn lift down once the load passes 2 g.' },
   noChute: { title: 'No parachutes', text: 'The capsule hit the water at full falling speed.', next: 'Press SPACE below 7.6 km for the drogues and again below 2.9 km for the mains.' },
-  chuteTorn: { title: 'The parachutes tore', text: 'They opened while the capsule was too fast.', next: 'Drogues below 7.6 km. Mains only after the drogues have slowed you under 125 m/s.' },
+  chuteTorn: { title: 'The parachutes tore', text: 'They opened while the capsule was too fast.', next: 'Drogues below 7.6 km. Mains only after the drogues have slowed you under [chutes] m/s.' },
   moonImpact: { title: 'Hit the Moon', text: 'The path met the surface instead of passing behind it.', next: 'Change the departure burn by a few metres per second and watch the Moon pass on the map.' },
   earlyEntry: { title: 'Fell back too soon', text: 'The low point of the orbit was inside the atmosphere.', next: 'Raise perigee above 150 km at your first apogee.' },
   consumables: { title: 'Out of air and water', text: 'The flight went past 16 days. Orion carries less than that for four people.', next: 'Leave on a path that returns by itself in about ten days.' },

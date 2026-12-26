@@ -1,3 +1,4 @@
+import { counts, rules } from '../game/level';
 import { soundSynth } from '../game/audio';
 import { loadSaved, save, type Saved } from '../moon/store';
 import { Docking, TO_LANDER, TO_STATION } from '../sim/dock/docking';
@@ -18,7 +19,7 @@ export class DockEngine extends Cabin<Docking, DockScene> {
   }
   start(assist: Assist) {
     this.scene.inside = false;
-    this.begin(new Docking(assist, MEETING[this.place]));
+    this.begin(new Docking(assist, MEETING[this.place], rules()));
   }
   title() {
     this.show(backdrop(this.place), 'title');
@@ -63,7 +64,7 @@ export class DockEngine extends Cabin<Docking, DockScene> {
   }
   protected finished() {
     const { result, assist } = this.mission;
-    if (!result!.success) return;
+    if (!result!.success || !counts(this.mission.rules)) return;
     this.saved = { ...this.saved, best: { ...this.saved.best, [assist]: Math.max(this.saved.best[assist] ?? 0, result!.score) } };
     save(this.place, this.saved);
   }

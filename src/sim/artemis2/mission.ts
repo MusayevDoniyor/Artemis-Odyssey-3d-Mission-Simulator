@@ -1,5 +1,6 @@
 import { createAscent, cutoff, separateBoosters, stepAscent, type AscentLoss, type AscentState } from './ascent';
 import { clamp, DEG, EARTH, ICPS, INSERTION, MOON, ORION, SLS } from './constants';
+import { RULES, type Rules } from '../common/rules';
 import { createEntry, deployChute, predictRange, RECOVERY_RANGE, stepEntry, type EntryLoss, type EntryState } from './entry';
 import {
   altitude, burnDuration, coast, deltaVLeft, engineFor, fire, flightMass, moonRange, planDeltaV, predict, propellant,
@@ -84,9 +85,9 @@ export class Mission {
   /** The step a burn belongs to; it stays current until the engine stops. */
   private burnFor: Step | null = null;
 
-  constructor(assist: Assist = 'cadet') {
+  constructor(assist: Assist = 'cadet', public rules: Rules = RULES.normal) {
     this.assist = assist;
-    this.ascent = createAscent(assist === 'cadet' ? SLS.cadetQAlpha : SLS.maxQAlpha);
+    this.ascent = createAscent((assist === 'cadet' ? SLS.cadetQAlpha : SLS.maxQAlpha) * rules.hull);
     this.holdAttitude = assist === 'cadet';
   }
 
@@ -143,12 +144,12 @@ export class Mission {
     return this.plan ? planDeltaV(this.plan) - this.delivered : 0;
   }
 
-  /** Plain copy of the whole state, for checkpoints and saved games. */
+  /** Plain copy of the whole state, for checkpoints and saved games. The difficulty is not part of it: a retry uses the one chosen now. */
   snapshot(): MissionSnapshot {
-    return structuredClone({ ...this, prediction: null }) as unknown as MissionSnapshot;
+    return structuredClone({ ...this, prediction: null, rules: null }) as unknown as MissionSnapshot;
   }
-  static restore(snapshot: MissionSnapshot): Mission {
-    const m = Object.assign(new Mission(), structuredClone(snapshot));
+  static restore(snapshot: MissionSnapshot, rules: Rules = RULES.normal): Mission {
+    const m = Object.assign(new Mission(), structuredClone(snapshot), { rules });
     m.refresh();
     return m;
   }
@@ -192,7 +193,7 @@ export class Mission {
     }
     if (this.phase === 'entry' && this.entry) {
       const first = this.entry.drogue === 0;
-      const done = deployChute(this.entry);
+      const done = deployChute(this.entry, this.rules.chutes);
       if (done && this.entry.status === 'flying') {
         this.note(first ? 'Drogue parachutes open' : 'Main parachutes open', 'good');
         this.warp = first ? 4 : 12;
@@ -278,7 +279,7 @@ export class Mission {
     while (this.acc >= h && a.status === 'flying') {
       this.acc -= h;
       // Stick rates are per wall-clock second, so steering feels the same at any time rate.
-      stepAscent(a, { pitch: input.turn / Math.sqrt(this.warp), throttle: input.throttle * 2 }, h);
+      stepAscent(a, { pitch: input.turn / Math.sqrt(this.warp), throttle: input.throttle * 2 }, h, 5 * this.rules.hull);
       if (this.ascentTrace.length === 0 || a.t - this.ascentTrace[this.ascentTrace.length - 1].t > 2) {
         this.ascentTrace.push({ t: a.t, alt: a.r - EARTH.radius, q: a.q, g: a.g });
       }
@@ -485,7 +486,7 @@ export class Mission {
     const h = 0.02;
     while (this.acc >= h && e.status === 'flying') {
       this.acc -= h;
-      stepEntry(e, (input.turn * 3) / this.warp, !this.moduleAttached, h);
+      stepEntry(e, (input.turn * 3) / this.warp, !this.moduleAttached, h, this.rules.entryG);
     }
     this.predictAge += dt;
     if (this.predictAge > 0.2 && e.altitude > 10_000) {

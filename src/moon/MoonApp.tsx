@@ -1,3 +1,4 @@
+import { Flown, landing, LevelPicker, limits } from '../game/level';
 import { useEffect, useRef, useState } from 'react';
 import { PhotoBar } from '../game/PhotoBar';
 import { useEngine } from '../game/useEngine';
@@ -64,6 +65,7 @@ function Title({ engine, mode }: { engine: MoonEngine | null; mode: 'moon' | 'ma
           <b>Engineer</b><span>{text.engineer}{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
         </button>
       </div>
+      <LevelPicker fact={landing} />
       {!engine?.ready && !engine?.error && <p className="af-note" role="status">Loading the landing site…</p>}
       <details className="af-tools">
         <summary>Controls</summary>
@@ -87,11 +89,11 @@ function Debrief({ engine }: { engine: MoonEngine }) {
       <h2>{loss ? loss.title : moon ? 'Back at Orion' : 'The samples are ready'}</h2>
       {loss ? (
         <>
-          <p>{loss.text}</p>
+          <p>{limits(loss.text, m.rules)}</p>
           {m.touchdown && r.cause !== 'stranded' && (
             <p>Touchdown at {m.touchdown.vertical.toFixed(1)} m/s, drifting {m.touchdown.horizontal.toFixed(1)} m/s, on a slope of {m.touchdown.slope.toFixed(1)}°.</p>
           )}
-          <p className="af-next"><b>Next time</b> {loss.next}</p>
+          <p className="af-next"><b>Next time</b> {limits(loss.next, m.rules)}</p>
         </>
       ) : (
         <>
@@ -108,6 +110,7 @@ function Debrief({ engine }: { engine: MoonEngine }) {
           </table>
         </>
       )}
+      <Flown on={m.rules} lost={!!loss} />
       <div className="af-row">
         {loss && engine.retry && <button className="af-go" onClick={() => engine.resume(engine.retry!)}>Retry from {engine.retry.label.toLowerCase()}</button>}
         {engine.mode !== 'free' && <button className={loss && engine.retry ? 'af-quiet' : 'af-go'} onClick={() => engine.start(m.assist)}>Fly it again</button>}

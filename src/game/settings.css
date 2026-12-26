@@ -1,3 +1,5 @@
+/* How large all writing is, chosen in the settings window. */
+:root { --text: 1; }
 /* The settings window. It lies above every page, so it brings its own colours. */
 .gs, .gs-corner, .gs-back, .gs-fps {
   --line: #f2f0ea;
@@ -5,16 +7,16 @@
   --rule: rgba(242, 240, 234, 0.26);
   --signal: #ef6c1f;
   color: var(--line);
-  font: 400 15px/1.45 'Plus Jakarta Sans', system-ui, sans-serif;
+  font: 400 calc(15px * var(--text))/1.45 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 .gs { margin: auto; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 24px 26px; background: #000; border: 1px solid var(--rule); }
 .gs::backdrop { background: rgba(0, 0, 0, 0.72); }
-.gs h2 { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; }
-.gs h3 { font-size: 15px; font-weight: 700; margin: 18px 0 4px; }
-.gs p { color: var(--dim); font-size: 13px; margin: 8px 0; min-height: 2.9em; }
+.gs h2 { font-size: calc(24px * var(--text)); line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; }
+.gs h3 { font-size: calc(15px * var(--text)); font-weight: 700; margin: 18px 0 4px; }
+.gs p { color: var(--dim); font-size: calc(13px * var(--text)); margin: 8px 0; min-height: 2.9em; }
 .gs-row { display: flex; align-items: center; gap: 14px; min-height: 38px; cursor: pointer; }
 .gs-row span { flex: 1; }
-.gs-row output { width: 5ch; text-align: right; font: 500 13px 'JetBrains Mono', monospace; }
+.gs-row output { width: 5ch; text-align: right; font: 500 calc(13px * var(--text)) 'JetBrains Mono', monospace; }
 .gs input[type='range'] { width: 45%; accent-color: var(--signal); cursor: pointer; }
 .gs input[type='checkbox'] { appearance: none; width: 42px; height: 22px; border: 1px solid var(--dim); background: linear-gradient(var(--dim), var(--dim)) 3px 50% / 14px 14px no-repeat; cursor: pointer; }
 .gs input[type='checkbox']:checked { border-color: var(--signal); background: var(--signal) linear-gradient(#000, #000) calc(100% - 3px) 50% / 14px 14px no-repeat; }
@@ -25,15 +27,32 @@
 .gs .gs-go { background: var(--signal); border-color: var(--signal); color: #000; font-weight: 700; }
 .gs-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
 .gs-levels button { padding-inline: 4px; }
+.gs-sizes { grid-template-columns: repeat(3, 1fr); }
+.gs-keys { border-top: 1px solid var(--rule); }
+.gs-keys summary { padding: 9px 0; cursor: pointer; }
+.gs-keys p { min-height: 0; margin: 0 0 8px; }
+.gs-keys .gs-row { cursor: default; }
+.gs-keys .gs-row button { min-width: 52px; min-height: 32px; font-family: 'JetBrains Mono', monospace; }
+.gs-keys > button { margin: 8px 0; }
+.gs-keys dl { margin: 0 0 10px; }
+.gs-keys dl div { display: grid; grid-template-columns: 9em 1fr; gap: 12px; padding: 5px 0; }
+.gs-keys dd { margin: 0; color: var(--dim); }
 .gs-end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.gs-credit { font-size: 12px !important; }
+.gs-credit { font-size: calc(12px * var(--text)) !important; }
 .gs-credit a { color: var(--line); }
 .gs-corner { position: fixed; z-index: 7; top: 24px; right: 24px; }
 .gs-back { position: fixed; z-index: 7; top: 24px; left: 24px; display: inline-flex; align-items: center; text-decoration: none; }
 .gs-back.gs-legacy { z-index: 99; top: auto; left: auto; right: 12px; bottom: 12px; }
-.gs kbd, .gs-corner kbd { font: 500 11px 'JetBrains Mono', monospace; border: 1px solid currentColor; padding: 1px 5px; margin-left: 4px; opacity: 0.8; }
+.gs kbd, .gs-corner kbd { font: 500 calc(11px * var(--text)) 'JetBrains Mono', monospace; border: 1px solid currentColor; padding: 1px 5px; margin-left: 4px; opacity: 0.8; }
+/* Difficulty, on title pages, in reports and in the settings. */
+.gl { display: grid; gap: 6px; }
+.gl-row { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 6px; align-items: center; }
+.gl-row span { padding-right: 10px; }
+.gl p { min-height: 2.9em; margin: 0; font-size: calc(13px * var(--text)); }
+.am-atlas .gl-row { grid-template-columns: repeat(3, 1fr); }
+.am-atlas .gl-row span { grid-column: 1 / -1; }
 /* Missions have it in the pause window, the hangar and the map in their lists. */
 body:has(.af-time, .af-debrief, .ha, .so, .am-curtain, .af-photo) .gs-corner,
 body:has(.af-time, .ha, .so, .am-atlas, .am-curtain, .af-photo) .gs-back { display: none; }
-.gs-fps { position: fixed; z-index: 9; left: 4px; top: 2px; font: 500 12px 'JetBrains Mono', monospace; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
+.gs-fps { position: fixed; z-index: 9; left: 4px; top: 2px; font: 500 calc(12px * var(--text)) 'JetBrains Mono', monospace; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
 @media (max-width: 900px) { .gs-corner { top: 12px; right: 12px; } .gs-back { top: 12px; left: 12px; } }

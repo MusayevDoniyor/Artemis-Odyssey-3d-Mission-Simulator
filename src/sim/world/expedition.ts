@@ -4,7 +4,8 @@
  */
 import { clamp, DEG } from '../artemis2/constants';
 import type { Ground } from '../lunar/ground';
-import { Body, command, dot, fly, len, measureTouchdown, steerToGate, TOUCHDOWN, turnTo, unit, type LanderState, type Touchdown, type Vec, type Vehicle } from '../lunar/lander';
+import { RULES, type Rules } from '../common/rules';
+import { Body, command, dot, fly, len, measureTouchdown, steerToGate, TOUCHDOWN, touchdownLoss, turnTo, unit, type LanderState, type Touchdown, type Vec, type Vehicle } from '../lunar/lander';
 import type { Assist, MoonInput, MoonResult } from '../lunar/mission';
 import { NO_INPUT } from '../lunar/mission';
 import { clearanceOf, FLAT, flatSpot, easyRate, flyByHand, flyToRing, sidePush, stopPoint } from './descent';
@@ -47,8 +48,6 @@ export interface ExSnapshot {
 export const SKY_CRANE: Vehicle = { dry: 1_700, thrust: 8 * 3_100, isp: 220, minThrottle: 0.12, prop: 400, legRadius: 1.5, height: 4, slew: 40 * DEG, drag: 6 };
 export const CAPSULE = { mass: 3_300, area: 27, lift: 0.24, chute: 218, light: 2_850 };
 const ENTRY = { altitude: 125_000, speed: 5_400, angle: 15.5 * DEG };
-/** Fastest speed, in units of the local speed of sound, that the parachute survives. */
-export const CHUTE_MACH = 2.2;
 export const POWERED = 2_100;
 export const MARS_PLAN: GoalId[] = ['floor', 'dunes', 'clay', 'cache'];
 
@@ -94,7 +93,7 @@ export class Expedition implements Stage {
   private readonly gate: { v: number; back: number };
   private told = new Set<string>();
 
-  constructor(readonly kind: Kind, readonly assist: Assist, readonly site: ExSite) {
+  constructor(readonly kind: Kind, readonly assist: Assist, readonly site: ExSite, readonly rules: Rules = RULES.normal) {
     if (assist !== 'cadet') this.pilot = 'hand';
     const world = WORLDS[site.world];
     this.body = new Body(site.ground, site.elevation, world);
@@ -110,8 +109,8 @@ export class Expedition implements Stage {
     this.target = kind === 'free' ? spot ?? (this.relic ? [this.relic.x + APART, this.relic.z] : [0, 0]) : [0, 0];
     this.craft = { t: 0, p: this.arc(-0.35 * world.radius, 0.9 * world.radius).p, v: [0, 0, 0], axis: [0, 1, 0], prop: this.vehicle.prop, throttle: 0 };
   }
-  static restore(s: ExSnapshot, site: ExSite): Expedition {
-    const m = new Expedition(s.kind, s.assist, site);
+  static restore(s: ExSnapshot, site: ExSite, rules?: Rules): Expedition {
+    const m = new Expedition(s.kind, s.assist, site, rules);
     const { surface, kind: _k, assist: _a, ...rest } = structuredClone(s);
     Object.assign(m, rest);
     if (m.landed && surface) m.surface = m.outside(m.landed).restore(surface);
@@ -184,7 +183,7 @@ export class Expedition implements Stage {
   /** Seconds of hovering left. */
   get hoverTime(): number {
     if (this.kind === 'free') return Infinity;
-    return (this.craft.prop * this.vehicle.isp * 9.80665) / ((this.vehicle.dry + this.craft.prop) * this.body.g);
+    return (this.craft.prop * this.vehicle.isp * 9.80665) / ((this.vehicle.dry + this.craft.prop) * this.body.g * this.rules.burn);
   }
   /** An old lander stands too close to this point to land on it. */
   crowded(x: number, z: number): boolean {
@@ -328,7 +327,7 @@ export class Expedition implements Stage {
     this.surface = null;
     this.touchdown = null;
     this.craft.p[1] += 0.3;
-    this.say('Airborne. W A S D flies you anywhere from here.');
+    this.say('Airborne. {W} {A} {S} {D} flies you anywhere from here.');
   }
 
   /** Starts so that the parachute ends its work just short of the site: the same flight is flown ahead of time. */
@@ -354,11 +353,11 @@ export class Expedition implements Stage {
     this.say('Top of the air, 5.4 km/s. The heat shield does the braking.');
   }
   private openChute(): boolean {
-    if (this.mach > CHUTE_MACH + 0.6) {
+    if (this.mach > this.rules.mach + 0.6) {
       this.say('Far too fast. The parachute would be torn off.', 'bad');
       return false;
     }
-    if (this.mach > CHUTE_MACH) {
+    if (this.mach > this.rules.mach) {
       this.lose('torn');
       return true;
     }
@@ -437,7 +436,7 @@ export class Expedition implements Stage {
           this.step = 'approach';
           this.warp = 1;
           this.rate = -9;
-          this.say(this.assist === 'cadet' ? 'Move the ring, or let the computer land.' : 'You have control. G gives it to the computer.');
+          this.say(this.assist === 'cadet' ? 'Move the ring, or let the computer land.' : 'You have control. {G} gives it to the computer.');
         }
         break;
       }
@@ -486,13 +485,14 @@ export class Expedition implements Stage {
   }
   private approach(h: number, input: MoonInput): void {
     const c = this.craft;
+    const before = c.prop;
     if (this.cruise !== null) this.cruise = clamp(this.cruise * Math.exp(input.rise * 0.7 * h), 30, 3_000);
     if (this.pilot === 'auto') flyToRing(c, this.body, this.vehicle, this.target, input, h, this.cruise);
     else {
       this.rate = this.assist === 'cadet' ? easyRate(this.clearance, input.rise, this.cruise) : clamp(this.rate + input.rise * 3 * h, -14, 8);
       flyByHand(c, this.body, this.vehicle, this.rate, input, h);
     }
-    if (this.kind === 'free') c.prop = this.vehicle.prop;
+    c.prop = this.kind === 'free' ? this.vehicle.prop : Math.max(0, before - (before - c.prop) * this.rules.burn);
     this.milestone('fuel', this.hoverTime < 20, '20 seconds of fuel left.', 'bad');
     if (this.clearance <= 0) this.contact();
   }
@@ -509,8 +509,8 @@ export class Expedition implements Stage {
     c.v = [0, 0, 0];
     c.p[1] -= this.clearance;
     if (this.relic && Math.hypot(x - this.relic.x, z - this.relic.z) < this.vehicle.legRadius + 6) return this.lose('relic');
-    if (t.vertical > TOUCHDOWN.vertical) return this.lose(dry ? 'empty' : 'crash');
-    if (t.horizontal > TOUCHDOWN.horizontal || t.slope > TOUCHDOWN.slope || t.tilt > 15) return this.lose('tipped');
+    const loss = touchdownLoss(t, this.rules);
+    if (loss) return this.lose(loss === 'crash' && dry ? 'empty' : loss);
     c.axis = [0, 1, 0];
     this.surface = this.outside([x, z]);
     if (this.site.world === 'venus') {

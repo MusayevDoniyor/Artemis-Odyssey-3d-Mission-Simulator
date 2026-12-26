@@ -1,3 +1,4 @@
+import { counts, rules } from '../game/level';
 import { Cabin } from '../dock/cabin';
 import { loadSaved, save, type Saved } from '../moon/store';
 import { clamp } from '../sim/artemis2/constants';
@@ -20,7 +21,7 @@ export class DiveEngine extends Cabin<Dive, DiveScene> {
   start() {
     this.fast = true;
     this.rush = false;
-    this.begin(new Dive(this.mission.id));
+    this.begin(new Dive(this.mission.id, rules()));
   }
   title() {
     this.show(new Dive(this.mission.id), 'title');
@@ -78,7 +79,7 @@ export class DiveEngine extends Cabin<Dive, DiveScene> {
   protected finished() {
     const { id, result } = this.mission;
     if (!result!.success) return;
-    this.best = { ...this.best, visited: [...new Set([...this.best.visited, id])], best: { cadet: Math.max(this.best.best.cadet ?? 0, result!.score) } };
+    this.best = { ...this.best, visited: [...new Set([...this.best.visited, id])], best: counts(this.mission.rules) ? { cadet: Math.max(this.best.best.cadet ?? 0, result!.score) } : this.best.best };
     save('dive', this.best);
     this.saved = { ...this.saved, visited: [...new Set([...this.saved.visited, id])] };
     save('free', this.saved);

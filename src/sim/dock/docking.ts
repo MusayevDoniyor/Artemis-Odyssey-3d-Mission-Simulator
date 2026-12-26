@@ -4,6 +4,7 @@
  * x points toward the port, y away from Earth, z to the right.
  */
 import { clamp, EARTH } from '../artemis2/constants';
+import { RULES, type Rules } from '../common/rules';
 import type { Vec } from '../lunar/lander';
 import type { Assist } from '../lunar/mission';
 
@@ -11,9 +12,6 @@ export const ALTITUDE = 400_000;
 /** Angular speed of the orbit, rad/s. */
 export const N = Math.sqrt(EARTH.mu / (EARTH.radius + ALTITUDE) ** 3);
 export const HOLD = 20;
-/** What the docking ring can catch: closing speed and offset at contact. */
-export const CATCH = { slow: 0.03, fast: 0.15, offset: 0.15 };
-const CRASH = 0.5;
 
 /** Who docks where. */
 export interface Meeting {
@@ -69,7 +67,7 @@ export class Docking {
   log: Array<{ text: string; tone: 'info' | 'bad' }> = [];
   private wait = 0;
 
-  constructor(readonly assist: Assist, readonly meeting: Meeting = TO_LANDER) {
+  constructor(readonly assist: Assist, readonly meeting: Meeting = TO_LANDER, readonly rules: Rules = RULES.normal) {
     this.p = [...meeting.start];
   }
 
@@ -181,18 +179,19 @@ export class Docking {
   private touch(): void {
     const speed = this.v[0];
     const { offset } = this;
-    if (speed > CRASH) {
+    const ring = this.rules.dock;
+    if (speed > ring.crash) {
       this.contact = { speed, offset };
       this.say('Collision.', 'bad');
       this.step = 'done';
       this.result = { success: false, score: 0, rows: [] };
       return;
     }
-    if (speed > CATCH.fast || speed < CATCH.slow || offset > CATCH.offset) {
+    if (speed > ring.fast || speed < ring.slow || offset > ring.offset) {
       this.bounces++;
       this.p[0] = -0.01;
       this.v[0] = -Math.max(0.06, speed * 0.4);
-      this.say(offset > CATCH.offset ? 'Missed the ring. Line up and try again.' : speed > CATCH.fast ? 'Too fast to latch. Back off and try again.' : 'Too slow to latch. Push a little harder.', 'bad');
+      this.say(offset > ring.offset ? 'Missed the ring. Line up and try again.' : speed > ring.fast ? 'Too fast to latch. Back off and try again.' : 'Too slow to latch. Push a little harder.', 'bad');
       return;
     }
     this.contact = { speed, offset };

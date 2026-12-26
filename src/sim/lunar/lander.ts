@@ -3,6 +3,7 @@
  * The centre of the world sits at (0, -R, 0), so orbit, braking and touchdown share one set of equations.
  */
 import { clamp, DEG, G0 } from '../artemis2/constants';
+import { RULES, type Rules } from '../common/rules';
 import { densityAt, WORLDS, type World } from '../world/worlds';
 import { footing, type Ground } from './ground';
 
@@ -44,7 +45,8 @@ export const ORBIT_ALTITUDE = 100_000;
 export const TRANSFER_DV = 730;
 /** Δv from the surface to low orbit, with steering and gravity losses. */
 export const ASCENT_DV = 1_880;
-export const TOUCHDOWN = { vertical: 3, horizontal: 1.5, slope: 12 };
+/** Points are counted against these; `rules.touchdown` decides whether the legs hold. */
+export const TOUCHDOWN = RULES.normal.touchdown;
 
 export interface LanderState {
   t: number;
@@ -162,6 +164,10 @@ export function steerToGate(s: LanderState, gate: { p: Vec; v: Vec }, left: numb
   return [0, 1, 2].map((i) => (6 * (gate.p[i] - s.p[i])) / (t * t) - (2 * (gate.v[i] + 2 * s.v[i])) / t) as Vec;
 }
 
+export function touchdownLoss(t: Touchdown, { touchdown: max }: Rules): 'crash' | 'tipped' | null {
+  if (t.vertical > max.vertical) return 'crash';
+  return t.horizontal > max.horizontal || t.slope > max.slope || t.tilt > max.tilt ? 'tipped' : null;
+}
 export interface Touchdown {
   vertical: number;
   horizontal: number;

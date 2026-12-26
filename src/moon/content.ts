@@ -39,8 +39,8 @@ export const STEPS: Record<Exclude<Step, 'surface' | 'done'>, Text> = {
   approach: {
     title: 'Land on flat ground', goal: 'Red stripes are too steep. The ring shows where you will land.',
     engineerGoal: 'Red stripes are too steep. The ring shows where you stop if you let go.',
-    cadet: 'Press SPACE to find a flat spot, or move the ring yourself with W A S D.',
-    engineer: 'W A S D move the craft; let go and it stops in the ring. R slower, F faster descent. G gives it to the computer. Touch down under 3 m/s, drifting under 1.5 m/s.',
+    cadet: 'Press SPACE to find a flat spot, or move the ring yourself with {W} {A} {S} {D}.',
+    engineer: '{W} {A} {S} {D} move the craft; let go and it stops in the ring. {R} slower, {F} faster descent. {G} gives it to the computer. Touch down under [down] m/s, drifting under [drift] m/s.',
     why: 'On a slope over 12° a tall lander tips over. Tilting moves you sideways, and the speed stays until you tilt back: nothing slows you down here.',
   },
   liftoff: {
@@ -72,7 +72,7 @@ export const EX_STEPS: Record<Kind, ExText> = {
     },
     entry: {
       title: 'Ride the heat shield', goal: 'Thin air turns 5.4 km/s into heat. Wait until the speed is low enough for the parachute.',
-      cadet: 'The computer opens the parachute. Watch the Mach number fall.', engineer: 'Open the parachute below Mach 2.2. Faster than that, it tears.',
+      cadet: 'The computer opens the parachute. Watch the Mach number fall.', engineer: 'Open the parachute below Mach [mach]. Faster than that, it tears.',
       why: 'Mars has about 1% of Earth’s air: enough to burn a craft up, too little to stop one with a parachute alone.',
     },
     chute: {
@@ -87,8 +87,8 @@ export const EX_STEPS: Record<Kind, ExText> = {
     },
     approach: {
       title: 'Lower the rover', goal: 'Red stripes are too steep. The rover hangs on cords below the rockets.',
-      cadet: 'Press SPACE to find a flat spot, or move the ring yourself with W A S D.',
-      engineer: 'W A S D move the craft; let go and it stops in the ring. R slower, F faster descent. G gives it to the computer. Touch down under 3 m/s, drifting under 1.5 m/s.',
+      cadet: 'Press SPACE to find a flat spot, or move the ring yourself with {W} {A} {S} {D}.',
+      engineer: '{W} {A} {S} {D} move the craft; let go and it stops in the ring. {R} slower, {F} faster descent. {G} gives it to the computer. Touch down under [down] m/s, drifting under [drift] m/s.',
       why: 'The rockets stay high so that they do not blow stones onto the rover. That is why it comes down on cords.',
     },
     aboard: NONE,
@@ -110,13 +110,13 @@ export const EX_STEPS: Record<Kind, ExText> = {
     approach: {
       title: 'Choose where to land', goal: 'Red stripes are too steep. The ring shows where you will land.',
       engineerGoal: 'Red stripes are too steep. The ring shows where you stop if you let go.',
-      cadet: 'Press SPACE to find a flat spot, or move the ring yourself with W A S D.',
-      engineer: 'W A S D move the craft; let go and it stops in the ring. R slower, F faster descent. G gives it to the computer. Touch down under 3 m/s, drifting under 1.5 m/s.',
+      cadet: 'Press SPACE to find a flat spot, or move the ring yourself with {W} {A} {S} {D}.',
+      engineer: '{W} {A} {S} {D} move the craft; let go and it stops in the ring. {R} slower, {F} faster descent. {G} gives it to the computer. Touch down under [down] m/s, drifting under [drift] m/s.',
       why: 'The weaker the gravity, the less sideways push a tilt gives. Small worlds take patience.',
     },
     aboard: {
       title: 'On the ground', goal: 'Fly to another spot, or leave for another world.',
-      cadet: 'SPACE takes off, L leaves, E goes outside.', engineer: 'SPACE takes off, L leaves, E goes outside.',
+      cadet: 'SPACE takes off, {L} leaves, {E} goes outside.', engineer: 'SPACE takes off, {L} leaves, {E} goes outside.',
       why: 'Low gravity makes leaving cheap. From Ceres a good jump lasts many seconds; from Venus no real rocket has ever left.',
     },
     climb: { title: 'Leaving', goal: 'Back to the map.', cadet: '', engineer: '', why: 'Escape speed is 11.2 km/s from Earth, 2.4 from the Moon and 0.5 from Ceres.' },
@@ -124,18 +124,18 @@ export const EX_STEPS: Record<Kind, ExText> = {
 };
 export const FLYING: Text = {
   title: 'Fly anywhere', goal: 'You hover above the ground. Find a place you like.',
-  cadet: 'W A S D fly, R and F change height. SPACE lands.', engineer: 'W A S D tilt, R climbs, F sinks. SPACE hands you the landing.',
+  cadet: '{W} {A} {S} {D} fly, {R} and {F} change height. SPACE lands.', engineer: '{W} {A} {S} {D} tilt, {R} climbs, {F} sinks. SPACE hands you the landing.',
   why: 'Hovering costs fuel every second, which is why real landers never do this for long.',
 };
 /** Free flight, steering the walking robot. */
 export const REMOTE: Text = {
   title: 'Walking robot', goal: 'Three finds lie around the ship. More bars on the scanner mean closer.',
-  cadet: 'W A S D drive. 4 locks the wheels and walks, C changes the height.', engineer: 'W A S D drive. 4 locks the wheels and walks, C changes the height.',
+  cadet: '{W} {A} {S} {D} drive. {4} locks the wheels and walks, {C} changes the height.', engineer: '{W} {A} {S} {D} drive. {4} locks the wheels and walks, {C} changes the height.',
   why: 'NASA tested a robot like this, ATHLETE, on Earth. Its wheels can be small, because in soft or steep ground it locks them and walks. It has never flown, so its trip to this world is invented.',
 };
 export const ROAMING: Text = {
   title: 'Explore', goal: 'Three finds lie around the ship. More bars on the scanner mean closer. Or go wherever you like.',
-  cadet: 'W A S D move, J jumps. SPACE does what the button says.', engineer: 'W A S D move, J jumps. SPACE does what the button says.',
+  cadet: '{W} {A} {S} {D} move, {J} jumps. SPACE does what the button says.', engineer: '{W} {A} {S} {D} move, {J} jumps. SPACE does what the button says.',
   why: 'Your suit weighs the same everywhere in kilograms, but how hard it presses on your shoulders depends on the world.',
 };
 
@@ -269,16 +269,16 @@ export const ATLAS: Record<WorldId, { line: string; sky: string; places: Site[] 
 
 export const LOSSES: Record<LossCause, { title: string; text: string; next: string }> = {
   missed: { title: 'The site is behind you', text: 'You passed the last point where braking could still end at Mons Mouton. The crew is safe and returns to Orion.', next: 'Fire when the countdown reaches zero.' },
-  crash: { title: 'Too fast', text: 'The legs can take 3 m/s straight down. This was more.', next: 'Slow down earlier. Below 30 m, stay under 2 m/s.' },
+  crash: { title: 'Too fast', text: 'The legs can take [down] m/s straight down. This was more.', next: 'Slow down earlier. Below 30 m, stay under [soft] m/s.' },
   tipped: { title: 'The lander tipped over', text: 'The slope or the sideways speed was too much for the legs.', next: 'Look for ground without red stripes and stop drifting before you touch down.' },
   stranded: { title: 'No fuel to go home', text: 'You landed, but hovering used the propellant for the way back to Orion.', next: 'Choose a spot early. The fuel bar shows how much you can spend.' },
   empty: { title: 'Out of fuel', text: 'The tanks ran dry above the ground.', next: 'Pick a spot early and go straight to it.' },
 };
 
 export const EX_LOSSES: Record<ExLoss, { title: string; text: string; next: string }> = {
-  crash: { title: 'Too fast', text: 'The craft hit the ground harder than its legs can take: 3 m/s straight down.', next: 'Slow down earlier. Below 30 m, stay under 2 m/s.' },
+  crash: { title: 'Too fast', text: 'The craft hit the ground harder than its legs can take: [down] m/s straight down.', next: 'Slow down earlier. Below 30 m, stay under [soft] m/s.' },
   tipped: { title: 'It tipped over', text: 'The slope or the sideways speed was too much.', next: 'Look for ground without red stripes and stop drifting before you touch down.' },
   relic: { title: 'You hit the old lander', text: 'The legs came down on a lander that had stood there since the days of Apollo.', next: 'Keep the ring at least 25 m away from it. SPACE finds a free spot.' },
   empty: { title: 'Out of fuel', text: 'The tanks ran dry above the ground.', next: 'Pick a spot early and go straight to it.' },
-  torn: { title: 'The parachute tore', text: 'It opened above Mach 2.2. The air hit it like a wall.', next: 'Wait until the Mach number is below 2.2, then open it.' },
+  torn: { title: 'The parachute tore', text: 'It opened above Mach [mach]. The air hit it like a wall.', next: 'Wait until the Mach number is below [mach], then open it.' },
 };

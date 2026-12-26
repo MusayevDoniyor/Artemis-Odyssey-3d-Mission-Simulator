@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import type { Level } from '../sim/common/rules';
+import { readKeys, type KeyMap } from './keymap';
 
 export type QualityLevel = 'auto' | 'low' | 'medium' | 'high';
 /** What the player chose. The same for every mission, and kept between visits. */
@@ -14,10 +16,16 @@ export interface Settings {
   invert: boolean;
   shake: boolean;
   fps: boolean;
+  /** Size of all writing; 1 is normal. */
+  text: number;
+  keys: KeyMap;
+  /** How much the craft forgive, from the next start or retry on. */
+  level: Level;
 }
+export const TEXT_SIZES = [1, 1.15, 1.3];
 
 const KEY = 'artemisWorlds.settings';
-export const DEFAULTS: Settings = { muted: false, music: 0.5, sound: 0.7, quality: 'auto', mouse: 1, invert: false, shake: true, fps: false };
+export const DEFAULTS: Settings = { muted: false, music: 0.5, sound: 0.7, quality: 'auto', mouse: 1, invert: false, shake: true, fps: false, text: 1, keys: {}, level: 'normal' };
 
 /** Takes only sound values from what was stored; the rest stays normal. */
 export function readSettings(raw: string | null): Settings {
@@ -36,6 +44,8 @@ export function readSettings(raw: string | null): Settings {
     muted: flag('muted'), music: size('music', 0, 1), sound: size('sound', 0, 1), mouse: size('mouse', 0.3, 2.5),
     quality: (['low', 'medium', 'high'] as const).find((q) => q === kept.quality) ?? 'auto',
     invert: flag('invert'), shake: flag('shake'), fps: flag('fps'),
+    text: TEXT_SIZES.find((t) => t === kept.text) ?? 1, keys: readKeys(kept.keys),
+    level: (['easy', 'hard'] as const).find((l) => l === kept.level) ?? 'normal',
   };
 }
 

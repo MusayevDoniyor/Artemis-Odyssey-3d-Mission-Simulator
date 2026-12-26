@@ -34,7 +34,10 @@ const BODY = { area: 19.8, cd: 1.35, cl: 0.36, nose: 6.0 };
 export const RECOVERY_RANGE = 2_400_000;
 export const DROGUE_ALTITUDE = 7_600;
 export const MAIN_ALTITUDE = 2_900;
-export const LIMIT_G = 10;
+const LIMIT_G = 10;
+/** Highest opening of the drogues, m, and fastest opening of the mains, m/s. */
+const DROGUE_TOP = 14_000;
+export const MAIN_SPEED = 125;
 const HEAT_LIMIT = 9e6;
 
 export function createEntry(altitude: number, speed: number, gamma: number): EntryState {
@@ -82,7 +85,7 @@ const lose = (s: EntryState, loss: EntryLoss) => {
 };
 
 /** roll: -1 lift up, +1 lift down. shielded=false when the service module still covers the heat shield. */
-export function stepEntry(s: EntryState, roll: number, shielded: boolean, dt: number): void {
+export function stepEntry(s: EntryState, roll: number, shielded: boolean, dt: number, limitG = LIMIT_G): void {
   if (s.status !== 'flying') return;
   s.bank = clamp(s.bank + roll * 12 * dt, 0, 180);
   if (s.drogue > 0) s.drogue += dt;
@@ -91,7 +94,7 @@ export function stepEntry(s: EntryState, roll: number, shielded: boolean, dt: nu
   s.maxG = Math.max(s.maxG, s.g);
   s.maxHeat = Math.max(s.maxHeat, s.heat);
   s.heatLoad += s.heat * dt;
-  s.overG = s.g > LIMIT_G ? s.overG + dt : 0;
+  s.overG = s.g > limitG ? s.overG + dt : 0;
   if (!shielded && s.heat > 120_000) lose(s, 'burnup');
   else if (s.heat > HEAT_LIMIT) lose(s, 'burnup');
   else if (s.overG > 4) lose(s, 'overG');
@@ -104,15 +107,15 @@ export function stepEntry(s: EntryState, roll: number, shielded: boolean, dt: nu
 }
 
 /** First press opens drogues, second opens mains. Too early tears them. */
-export function deployChute(s: EntryState): boolean {
+export function deployChute(s: EntryState, strength = 1): boolean {
   if (s.status !== 'flying') return false;
   if (s.drogue === 0) {
-    if (s.altitude > 14_000) lose(s, 'chuteTorn');
+    if (s.altitude > DROGUE_TOP * strength) lose(s, 'chuteTorn');
     else s.drogue = 0.01;
     return true;
   }
   if (s.mains === 0) {
-    if (s.speed > 125) lose(s, 'chuteTorn');
+    if (s.speed > MAIN_SPEED * strength) lose(s, 'chuteTorn');
     else s.mains = 0.01;
     return true;
   }

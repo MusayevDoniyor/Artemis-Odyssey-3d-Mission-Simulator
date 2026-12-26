@@ -1,3 +1,5 @@
+import { Flown, LevelPicker, limits } from '../game/level';
+import { Key } from '../game/keys';
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { PhotoBar } from '../game/PhotoBar';
 import { LOSSES, STEPS } from './content';
@@ -59,7 +61,7 @@ export default function FlightApp() {
       <canvas ref={map} className={main === 'map' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Orbit map" />
       {showBoth && (
         <button className="af-swap" onClick={() => engine.toggleView()}>
-          {engine.view === 'ship' ? 'Open map' : 'Open spacecraft view'} <kbd>M</kbd>
+          {engine.view === 'ship' ? 'Open map' : 'Open spacecraft view'} <Key of="M" />
         </button>
       )}
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
@@ -113,6 +115,7 @@ function Title({ engine }: { engine: Engine | null }) {
               <span>Instruments only. You point, you time, you cut off{best.engineer !== undefined && `. Best ${best.engineer}`}</span>
             </button>
           </div>
+          <LevelPicker fact={(r) => `The crew bears ${r.entryG} g on the way home.`} />
           {!ready && !engine?.error && <p className="af-note" role="status">Loading the vehicle…</p>}
         </main>
       </>
@@ -203,9 +206,9 @@ function Debrief({ engine }: { engine: Engine }) {
       <h2>{loss ? loss.title : 'Home safe'}</h2>
       {loss ? (
         <>
-          <p>{loss.text}</p>
+          <p>{limits(loss.text, m.rules)}</p>
           {!m.flight && m.ascent.lasAttached && r.cause !== 'suborbital' && <p>The abort tower fired and pulled the crew clear.</p>}
-          <p className="af-next"><b>Next time</b> {loss.next}</p>
+          <p className="af-next"><b>Next time</b> {limits(loss.next, m.rules)}</p>
         </>
       ) : (
         <p>
@@ -233,6 +236,7 @@ function Debrief({ engine }: { engine: Engine }) {
         </table>
       )}
       {!loss && <p className="af-note">{STEPS.return.why}</p>}
+      <Flown on={m.rules} lost={!!loss} />
       <div className="af-row">
         {loss && engine.retry && (
           <button className="af-go" onClick={() => engine.resume(engine.retry!)}>Retry from {engine.retry.label.toLowerCase()}</button>

@@ -11,14 +11,14 @@
   overflow: hidden;
   background: var(--ink);
   color: var(--line);
-  font: 400 15px/1.45 'Plus Jakarta Sans', system-ui, sans-serif;
+  font: 400 calc(15px * var(--text))/1.45 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 .af h1, .af h2, .af h3, .af p, .af ol, .af dl, .af dd { margin: 0; padding: 0; }
 .af h1 { font-size: clamp(44px, 6.4vw, 92px); line-height: 0.96; font-weight: 700; letter-spacing: -0.035em; }
-.af h2 { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; }
-.af h3 { font-size: 15px; font-weight: 700; }
+.af h2 { font-size: calc(24px * var(--text)); line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; }
+.af h3 { font-size: calc(15px * var(--text)); font-weight: 700; }
 .af kbd {
-  font: 500 11px/1 'JetBrains Mono', monospace;
+  font: 500 calc(11px * var(--text))/1 'JetBrains Mono', monospace;
   border: 1px solid currentColor;
   padding: 3px 5px;
   opacity: 0.85;
@@ -40,7 +40,7 @@
 .af button:disabled { opacity: 0.45; cursor: default; }
 .af button[aria-pressed='true'] { background: var(--line); color: #000; border-color: var(--line); }
 .af a { color: inherit; }
-.af small { font-size: 12px; opacity: 0.75; }
+.af small { font-size: calc(12px * var(--text)); opacity: 0.75; }
 .af canvas { touch-action: none; }
 .af-main { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* A still of the scene stands in until the 3D view is ready, then the view fades in over it. */
@@ -50,9 +50,9 @@
 @media (prefers-reduced-motion: reduce) { .af canvas.af-main { transition: none; } }
 .af-hidden { position: absolute; width: 1px; height: 1px; visibility: hidden; }
 .af-inset { position: absolute; left: 24px; bottom: 24px; width: 272px; height: 172px; border: 1px solid var(--rule); z-index: 3; }
-.af .af-swap { position: absolute; left: 24px; bottom: 196px; width: 272px; text-align: left; background: var(--plate); z-index: 3; font-size: 13px; }
+.af .af-swap { position: absolute; left: 24px; bottom: 196px; width: 272px; text-align: left; background: var(--plate); z-index: 3; font-size: calc(13px * var(--text)); }
 .af-error { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); background: #000; border: 1px solid var(--signal); padding: 12px 18px; z-index: 9; }
-.af-note { color: var(--dim); font-size: 13px; }
+.af-note { color: var(--dim); font-size: calc(13px * var(--text)); }
 .af-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .af .af-go { background: var(--signal); border-color: var(--signal); color: #000; font-weight: 700; padding: 9px 18px; }
 .af .af-go:hover:not(:disabled) { background: #ff8a45; border-color: #ff8a45; }
@@ -65,15 +65,15 @@
 .af:has(.af-title)::before { opacity: 1; }
 .af:has(.af-home)::before { background: linear-gradient(90deg, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.62) 46%, transparent 66%); }
 .af-title { z-index: 2; max-height: 100vh; overflow-y: auto; padding-block: 16px; }
-.af-lead { font-size: 19px; line-height: 1.4; max-width: 25em; }
+.af-lead { font-size: calc(19px * var(--text)); line-height: 1.4; max-width: 25em; }
 .af-choices { display: grid; border-top: 1px solid var(--line); }
 .af .af-choice { display: grid; grid-template-columns: 116px 1fr; align-items: baseline; text-align: left; border: 0; border-bottom: 1px solid var(--rule); padding: 15px 12px; }
 .af a.af-choice { text-decoration: none; }
 .af a.af-choice:hover { background: rgba(242, 240, 234, 0.14); }
 .af-title.af-home { width: min(560px, calc(100vw - 48px)); gap: 20px; }
 .af .af-home .af-choice { grid-template-columns: 176px 1fr; padding-block: 13px; }
-.af .af-choice b { font-size: 19px; line-height: 1.2; }
-.af .af-choice span { font-size: 14px; }
+.af .af-choice b { font-size: calc(19px * var(--text)); line-height: 1.2; }
+.af .af-choice span { font-size: calc(14px * var(--text)); }
 .af .af-choice:hover:not(:disabled) { background: rgba(242, 240, 234, 0.14); }
 .af .af-primary { background: var(--signal); color: #000; text-shadow: none; }
 .af .af-primary:hover:not(:disabled) { background: #ff8a45; }
@@ -84,7 +84,7 @@ body:has(.gs-back) .af-title { top: calc(50% + 30px); max-height: calc(100vh - 7
 /* Briefing */
 .af-sheet { position: absolute; inset: 0; z-index: 4; overflow: auto; background: #000; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: clamp(32px, 6vw, 96px); align-content: safe center; padding: 40px clamp(24px, 7vw, 120px); }
 .af-sheet section { display: grid; gap: 22px; align-content: start; justify-items: start; }
-.af-sheet h2 { font-size: 46px; letter-spacing: -0.03em; }
+.af-sheet h2 { font-size: calc(46px * var(--text)); letter-spacing: -0.03em; }
 .af-profile { width: 100%; fill: none; stroke: var(--line); stroke-width: 1.25; }
 .af-profile .signal { stroke: var(--signal); stroke-width: 2; }
 .af-profile .fill { fill: #2b2d30; }
@@ -98,13 +98,13 @@ body:has(.gs-back) .af-title { top: calc(50% + 30px); max-height: calc(100vh - 7
 /* Flight */
 .af-step { position: absolute; z-index: 3; left: 24px; top: 24px; width: 322px; padding: 16px 18px; background: var(--plate); display: grid; gap: 7px; justify-items: start; }
 .af-how { border-left: 2px solid var(--signal); padding-left: 10px !important; }
-.af .af-link { border: 0; padding: 0; min-height: 26px; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
-.af-why { color: var(--dim); font-size: 14px; }
+.af .af-link { border: 0; padding: 0; min-height: 26px; text-decoration: underline; text-underline-offset: 3px; font-size: calc(13px * var(--text)); }
+.af-why { color: var(--dim); font-size: calc(14px * var(--text)); }
 .af-time { position: absolute; z-index: 3; top: 24px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: var(--plate); padding: 7px 8px 7px 16px; }
-.af-clock { font: 500 20px 'JetBrains Mono', monospace; min-width: 8.4ch; white-space: nowrap; }
+.af-clock { font: 500 calc(20px * var(--text)) 'JetBrains Mono', monospace; min-width: 8.4ch; white-space: nowrap; }
 .af-warps, .af-sys { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
-.af-warps button, .af-sys button { font-size: 13px; }
-.af-rate { font: 700 14px 'JetBrains Mono', monospace; color: var(--signal); min-width: 13ch; }
+.af-warps button, .af-sys button { font-size: calc(13px * var(--text)); }
+.af-rate { font: 700 calc(14px * var(--text)) 'JetBrains Mono', monospace; color: var(--signal); min-width: 13ch; }
 .af-sys { border-left: 1px solid var(--rule); padding-left: 12px; }
 .af-log { position: absolute; z-index: 3; top: 84px; left: 50%; transform: translateX(-50%); background: var(--plate); padding: 6px 14px !important; width: max-content; max-width: min(620px, calc(100vw - 720px)); text-align: center; text-wrap: balance; }
 .af-log.bad { background: var(--signal); color: #000; font-weight: 700; }
@@ -118,81 +118,81 @@ body:has(.gs-back) .af-title { top: calc(50% + 30px); max-height: calc(100vh - 7
 .af-corner .af-action { width: 100%; }
 .af-reads { display: flex; gap: 22px; }
 .af-read { min-width: 118px; }
-.af-read span, .af-bar span, .af-land span, .af-verdict span, .af-togo span { display: block; font-size: 12px; color: var(--dim); }
-.af-read b, .af-bar b, .af-land b, .af-verdict b, .af-togo b { font: 500 18px 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.af-read span, .af-bar span, .af-land span, .af-verdict span, .af-togo span { display: block; font-size: calc(12px * var(--text)); color: var(--dim); }
+.af-read b, .af-bar b, .af-land b, .af-verdict b, .af-togo b { font: 500 calc(18px * var(--text)) 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .af-read.alert b, .af-bar.alert b { color: var(--signal); }
 .af-steer { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; }
 .af-dial { margin: 0; width: 186px; text-align: center; }
 .af-dial svg { display: block; fill: none; stroke: var(--line); stroke-width: 1.25; }
-.af-dial figcaption { color: var(--dim); font-size: 13px; }
-.af-dial b { font: 500 18px 'JetBrains Mono', monospace; color: var(--line); }
+.af-dial figcaption { color: var(--dim); font-size: calc(13px * var(--text)); }
+.af-dial b { font: 500 calc(18px * var(--text)) 'JetBrains Mono', monospace; color: var(--line); }
 .af-dial text { fill: var(--dim); stroke: none; font: 500 11px 'JetBrains Mono', monospace; }
 .af-dial .needle { stroke-width: 3.5; }
 .af-dial .target { fill: var(--signal); stroke: none; }
 .af-dial .path { stroke-width: 2; }
 .af-bars { display: grid; gap: 6px; }
 .af-bar { display: grid; grid-template-columns: 74px 1fr 66px; gap: 10px; align-items: center; }
-.af-bar b { font-size: 13px; text-align: right; }
+.af-bar b { font-size: calc(13px * var(--text)); text-align: right; }
 .af-bar div, .af-meter { position: relative; height: 8px; border: 1px solid var(--rule); overflow: hidden; }
 .af-bar i, .af-meter i { position: absolute; inset: 0 auto 0 0; background: var(--line); }
 .af-bar.alert i, .af-meter i { background: var(--signal); }
 .af-bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--signal); }
 .af-throttle { display: flex; gap: 6px; }
-.af .af-press { min-width: 44px; min-height: 40px; font-size: 14px; font-weight: 700; }
+.af .af-press { min-width: 44px; min-height: 40px; font-size: calc(14px * var(--text)); font-weight: 700; }
 .af .af-press.cue { background: var(--signal); border-color: var(--signal); color: #000; }
 .af .af-action { min-width: 148px; min-height: 58px; font-weight: 700; white-space: nowrap; }
 .af .af-action.ready { background: var(--signal); border-color: var(--signal); color: #000; }
 .af-land div { position: relative; height: 18px; border-bottom: 1px solid var(--rule); }
 .af-land u { position: absolute; left: 50%; top: 2px; bottom: 0; width: 2px; background: var(--signal); }
 .af-land i { position: absolute; bottom: 0; width: 9px; height: 9px; margin-left: -4.5px; background: var(--line); }
-.af-land b { font-size: 14px; }
+.af-land b { font-size: calc(14px * var(--text)); }
 
 .af-side { right: 24px; top: 24px; width: 300px; max-height: calc(100vh - 160px); overflow-y: auto; padding: 16px 18px; display: grid; gap: 14px; }
 .af-verdicts { display: grid; gap: 10px; }
 .af-verdict { display: grid; grid-template-columns: 1fr auto; border-top: 1px solid var(--rule); padding-top: 8px; align-items: baseline; }
-.af-verdict i { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: var(--dim); }
+.af-verdict i { grid-column: 1 / -1; font-style: normal; font-size: calc(12px * var(--text)); color: var(--dim); }
 .af-verdict.good b::before { content: '✓ '; }
 .af-verdict.bad b { color: var(--signal); }
 .af-planner { display: grid; gap: 10px; border-top: 1px solid var(--rule); padding-top: 14px; }
 .af-tabs, .af-sizes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.af-tabs button { display: flex; justify-content: space-between; font-size: 13px; }
+.af-tabs button { display: flex; justify-content: space-between; font-size: calc(13px * var(--text)); }
 .af-tabs b { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
-.af-sizes button { padding: 4px 0; font: 500 12px 'JetBrains Mono', monospace; }
+.af-sizes button { padding: 4px 0; font: 500 calc(12px * var(--text)) 'JetBrains Mono', monospace; }
 .af-nudge { display: grid; grid-template-columns: 52px 1fr 52px; align-items: stretch; text-align: center; }
-.af-nudge output { font: 500 21px/46px 'JetBrains Mono', monospace; border-block: 1px solid var(--rule); }
-.af-nudge button { font-size: 24px; }
-.af-when { display: flex; gap: 6px; align-items: center; font-size: 13px; }
-.af-when b { font: 500 13px 'JetBrains Mono', monospace; margin-right: auto; }
-.af-when button { padding: 4px 7px; font-size: 12px; }
+.af-nudge output { font: 500 calc(21px * var(--text))/46px 'JetBrains Mono', monospace; border-block: 1px solid var(--rule); }
+.af-nudge button { font-size: calc(24px * var(--text)); }
+.af-when { display: flex; gap: 6px; align-items: center; font-size: calc(13px * var(--text)); }
+.af-when b { font: 500 calc(13px * var(--text)) 'JetBrains Mono', monospace; margin-right: auto; }
+.af-when button { padding: 4px 7px; font-size: calc(12px * var(--text)); }
 .af-storm { display: grid; gap: 12px; border: 1px solid var(--signal); padding: 12px; }
 .af-orbit { left: 320px; right: 24px; transform: none; justify-content: space-between; min-height: 86px; }
 .af-burn { display: grid; grid-template-columns: 122px 1fr; gap: 6px 16px; align-items: center; min-width: 440px; }
 .af-burn button { white-space: nowrap; }
 .af-burn .af-row { grid-column: 2; flex-wrap: nowrap; justify-content: flex-end; }
 .af-togo { grid-row: span 2; }
-.af-togo b { font-size: 22px; }
+.af-togo b { font-size: calc(22px * var(--text)); }
 .af-burn .af-action { min-height: 44px; }
-.af-label { position: absolute; z-index: 2; transform: translate(-50%, 12px); font-size: 12px; pointer-events: none; padding-top: 3px; border-top: 1px solid var(--line); }
+.af-label { position: absolute; z-index: 2; transform: translate(-50%, 12px); font-size: calc(12px * var(--text)); pointer-events: none; padding-top: 3px; border-top: 1px solid var(--line); }
 .af-pause { position: absolute; inset: 0; z-index: 8; overflow-y: auto; padding-block: 16px; background: rgba(0, 0, 0, 0.82); display: grid; gap: 12px; place-content: safe center; justify-items: stretch; text-align: center; }
 
 .af-debrief { position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: min(480px, 100vw); overflow-y: auto; background: rgba(0, 0, 0, 0.9); border-left: 1px solid var(--rule); padding: 48px 36px; display: grid; gap: 20px; align-content: safe center; outline: none; }
-.af-debrief h2 { font-size: 40px; letter-spacing: -0.03em; }
+.af-debrief h2 { font-size: calc(40px * var(--text)); letter-spacing: -0.03em; }
 .af-next { border-left: 2px solid var(--signal); padding-left: 12px !important; }
-.af-debrief table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.af-debrief table { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--text)); }
 .af-debrief th, .af-debrief td { text-align: left; font-weight: 400; padding: 8px 0; border-top: 1px solid var(--rule); }
 .af-debrief .num { text-align: right; font-family: 'JetBrains Mono', monospace; }
 .af-debrief .num i { font-style: normal; color: var(--dim); }
 .af-debrief tfoot th { font-weight: 700; }
-.af-debrief tfoot .num { font-size: 30px; }
+.af-debrief tfoot .num { font-size: calc(30px * var(--text)); }
 
-.af-route { display: flex; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; font-size: 12px; color: var(--dim); }
+.af-route { display: flex; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; font-size: calc(12px * var(--text)); color: var(--dim); }
 .af-route li { padding-top: 6px; border-top: 2px solid var(--rule); }
 .af-route li.done { border-color: var(--line); }
 .af-route li[aria-current] { border-color: var(--signal); color: var(--line); font-weight: 700; }
 .af-moon { position: absolute; z-index: 6; right: 24px; top: 50%; transform: translateY(-50%); width: min(380px, calc(100vw - 48px)); padding: 26px; background: rgba(0, 0, 0, 0.88); border: 1px solid var(--rule); display: grid; gap: 14px; justify-items: start; }
-.af-moon h2 { font-size: 28px; letter-spacing: -0.02em; }
-.af-tools summary { cursor: pointer; font-size: 13px; color: var(--dim); padding: 6px 0; }
-.af-travel { font: 500 15px 'JetBrains Mono', monospace; margin-left: auto; }
+.af-moon h2 { font-size: calc(28px * var(--text)); letter-spacing: -0.02em; }
+.af-tools summary { cursor: pointer; font-size: calc(13px * var(--text)); color: var(--dim); padding: 6px 0; }
+.af-travel { font: 500 calc(15px * var(--text)) 'JetBrains Mono', monospace; margin-left: auto; }
 
 @media (max-width: 1420px) and (min-width: 1181px) {
   .af-time { left: 362px; transform: none; max-width: calc(100vw - 706px); flex-wrap: wrap; row-gap: 6px; }
@@ -226,13 +226,13 @@ body:has(.gs-back) .af-title { top: calc(50% + 30px); max-height: calc(100vh - 7
 }
 @media (max-height: 740px) and (min-width: 901px) {
   .af .af-title.af-home { gap: 14px; }
-  .af .af-home h1 { font-size: 48px; }
+  .af .af-home h1 { font-size: calc(48px * var(--text)); }
   .af .af-home .af-choice { padding-block: 9px; }
 }
 
 /* Photo mode */
 .af-photo { position: absolute; z-index: 3; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 14px; background: var(--plate); }
-.af-photo p { font-size: 14px; }
+.af-photo p { font-size: calc(14px * var(--text)); }
 .af-photo p:empty { display: none; }
 
 /* Links that stand among buttons */

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
+import { RULES } from '../common/rules';
 import { MOON } from '../artemis2/constants';
 import { flatGround, tiledGround } from './ground';
 import { ASCENT_DV, Body, deltaV, DOCKED_PROP, fly, LANDER, len, RETURN_PROP, TOUCHDOWN, TRANSFER_DV, type LanderState } from './lander';
@@ -18,8 +19,8 @@ const flat: Site = { ...site, ground: flatGround, aim: [0, 0] };
 function runTo(m: MoonMission, step: Step, pilot: (m: MoonMission) => MoonInput = () => NO_INPUT, limit = 900): void {
   for (let t = 0; t < limit && m.step !== step && !m.result; t += 0.05) m.advance(0.05, pilot(m));
 }
-function toApproach(assist: Assist, where: Site = site): MoonMission {
-  const m = new MoonMission(assist, where);
+function toApproach(assist: Assist, where: Site = site, rules = RULES.normal): MoonMission {
+  const m = new MoonMission(assist, where, rules);
   m.action();
   m.advance(3);
   m.action();
@@ -167,8 +168,8 @@ test('the ring moves the way it is pushed and the craft follows', () => {
   }
 });
 
-test('an engineer lands by hand', () => {
-  const m = toApproach('engineer', flat);
+for (const level of ['normal', 'hard'] as const) test(`${level}: an engineer lands by hand`, () => {
+  const m = toApproach('engineer', flat, RULES[level]);
   const pilot = (): MoonInput => {
     const sink = -Math.max(1.2, Math.min(9, m.clearance * 0.08));
     return { ...NO_INPUT, x: Math.max(-1, Math.min(1, -m.ring![0] / 60)), z: 0, rise: Math.max(-1, Math.min(1, (sink - m.rate) * 2)) };

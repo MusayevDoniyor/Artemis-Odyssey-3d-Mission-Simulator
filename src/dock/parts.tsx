@@ -1,3 +1,6 @@
+import { hint } from '../game/keys';
+import { Flown } from '../game/level';
+import type { Rules } from '../sim/common/rules';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PhotoButton } from '../game/PhotoBar';
 import type { PhotoCamera } from '../game/photo';
@@ -43,7 +46,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
       <section className="af-step" aria-live="polite">
         <h2>{text.title}</h2>
         <p>{text.goal}</p>
-        {text.how && <p className="af-how">{text.how}</p>}
+        {text.how && <p className="af-how">{hint(text.how)}</p>}
         <button className="af-link" aria-expanded={help} onClick={() => setHelp(!help)}>{help ? 'Hide the physics' : 'Why?'}</button>
         {help && <p className="af-why">{text.why}</p>}
       </section>
@@ -52,8 +55,8 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
         <SoundButton />
         <button onClick={() => engine.togglePause()}>Pause <kbd>P</kbd></button>
       </section>
-      {alert ? <p className="af-log bad" role="alert">{alert}</p>
-        : last && engine.logAge < 7 && <p className={`af-log ${last.tone}`} role="status">{last.text}</p>}
+      {alert ? <p className="af-log bad" role="alert">{hint(alert)}</p>
+        : last && engine.logAge < 7 && <p className={`af-log ${last.tone}`} role="status">{hint(last.text)}</p>}
       {children}
       <section className="af-panel af-bottom am-bottom">
         {panel}
@@ -76,7 +79,7 @@ export function Frame({ engine, text, alert, urgent = true, keys, restart, leave
 }
 
 interface Row { label: string; value: string; points: number; max: number }
-export function Report({ title, rows, score, children, actions }: { title: string; rows: Row[]; score: number; children: ReactNode; actions: ReactNode }) {
+export function Report({ title, on, lost, rows, score, children, actions }: { title: string; on: Rules; lost: boolean; rows: Row[]; score: number; children: ReactNode; actions: ReactNode }) {
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => sheet.current?.focus(), []);
   return (
@@ -89,6 +92,7 @@ export function Report({ title, rows, score, children, actions }: { title: strin
           <tfoot><tr><th scope="row" colSpan={2}>Score</th><td className="num">{score}</td></tr></tfoot>
         </table>
       )}
+      <Flown on={on} lost={lost} />
       <div className="af-row">{actions}</div>
     </main>
   );

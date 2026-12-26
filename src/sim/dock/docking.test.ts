@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { RULES } from '../common/rules';
 import { Docking, HOLD, N, STILL, TO_STATION, type DockStep } from './docking';
 
 function runTo(m: Docking, step: DockStep, limit = 1500): void {
@@ -54,8 +55,8 @@ test('ramming breaks the ship, a fast or crooked touch bounces off', () => {
   assert.equal(crooked.bounces, 1);
   assert.ok(crooked.v[0] < 0);
 });
-test('Engineer can dock by tapping keys, on or off, with a human delay', () => {
-  const m = new Docking('engineer');
+for (const level of ['normal', 'hard'] as const) test(`${level}: Engineer can dock by tapping keys, on or off, with a human delay`, () => {
+  const m = new Docking('engineer', undefined, RULES[level]);
   m.action();
   const key = (want: number, have: number) => (Math.abs(want - have) < 0.01 ? 0 : Math.sign(want - have));
   for (let t = 0; t < 900 && m.step !== 'docked' && !m.result; t += 0.3) {
