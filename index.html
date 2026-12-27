@@ -3,26 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Artemis Odyssey: fly around the Moon</title>
+    <title>Artemis Odyssey: free space flight game</title>
     <meta
       name="description"
-      content="Fly Artemis II in your browser: launch, leave Earth orbit, pass behind the Moon and splash down, with real distances and real gravity."
+      content="Fly Artemis II around the Moon in your browser. Land on the Moon and Mars, launch real rockets and dock with the space station. Free, nothing to install."
     />
-    <meta
-      property="og:title"
-      content="Artemis Odyssey: fly around the Moon"
-    />
+    <!-- Phones, and so Google, get the same page at every address: only one belongs in search. -->
+    <link rel="canonical" href="https://artemis-odyssey-psi.vercel.app/" />
+    <meta name="theme-color" content="#000000" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Artemis Odyssey" />
+    <meta property="og:url" content="https://artemis-odyssey-psi.vercel.app/" />
+    <meta property="og:title" content="Artemis Odyssey: free space flight game" />
     <meta
       property="og:description"
-      content="Fly Artemis II in your browser: launch, leave Earth orbit, pass behind the Moon and splash down, with real distances and real gravity."
+      content="Fly Artemis II around the Moon in your browser. Land on the Moon and Mars, launch real rockets and dock with the space station. Free, nothing to install."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://artemis-odyssey-psi.vercel.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A lander on the surface of the Moon" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "Artemis Odyssey",
+        "url": "https://artemis-odyssey-psi.vercel.app/",
+        "image": "https://artemis-odyssey-psi.vercel.app/og.jpg",
+        "description": "Fly Artemis II around the Moon in your browser. Land on the Moon and Mars, launch real rockets and dock with the space station. Free, nothing to install.",
+        "genre": "Space flight simulation",
+        "applicationCategory": "GameApplication",
+        "gamePlatform": "Web browser",
+        "operatingSystem": "Any desktop system with a modern browser",
+        "playMode": "SinglePlayer",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body data-state="title">
     <div id="root"></div>
+    <noscript>Artemis Odyssey is a space flight game. It needs JavaScript to run, so please turn it on and reload the page.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
