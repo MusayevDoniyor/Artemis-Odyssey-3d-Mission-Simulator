@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bell, disc, lathe, makePlume, mesh, ring, sections, strut, tube, type Mats, type Plume } from '../flight/craft';
+import { bell, disc, fuse, lathe, makePlume, mesh, ring, sections, strut, tube, type Mats, type Plume } from '../flight/craft';
 import type { Fuel, RocketSpec, Stage } from '../sim/rocket/spec';
 import { BUILT, type Livery } from './livery';
 import { coat, label, pattern, type Skin } from './paint';
@@ -431,6 +431,7 @@ export function buildRocket(m: Mats, spec: RocketSpec, crew: THREE.Object3D | nu
       straps.push(g);
     }
   }
+  for (const g of [...built.map((b) => b.group), ...straps]) fuse(g);
   const box = new THREE.Box3().setFromObject(cap).union(new THREE.Box3().setFromObject(shed));
   return { root, height: box.max.y, straps, stages: built.map((b) => b.group), cap, shed, strapPlumes, plumes };
 }

@@ -83,14 +83,14 @@ export default function DockApp({ place }: { place: Place }) {
   const { canvas, engine } = useEngine((c, redraw) => new DockEngine(c, redraw, place), null);
   useEffect(() => { document.title = PLACES[place].tab; }, [place]);
   return (
-    <div className={`af ${engine?.ready ? '' : 'af-wait'}`}>
-      <canvas ref={canvas} className="af-main" aria-label={PLACES[place].view} />
+    <main className={`af ${engine?.ready ? '' : 'af-wait'}`}>
+      <canvas role="img" ref={canvas} className="af-main" aria-label={PLACES[place].view} />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {(!engine || engine.screen === 'title') && <Title engine={engine} place={place} />}
       {engine?.screen === 'flight' && engine.mission.step !== 'done' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} step={engine.mission.step} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
       {engine?.curtain && <div className="am-curtain" role="status"><p>{engine.curtain}</p></div>}
-    </div>
+    </main>
   );
 }
 
@@ -98,7 +98,7 @@ function Title({ engine, place }: { engine: DockEngine | null; place: Place }) {
   const [{ best }] = useState(() => loadSaved(place));
   const { title, lead, note } = PLACES[place];
   return (
-    <main className="af-title">
+    <section className="af-title">
       <h1>{title}</h1>
       <p className="af-lead">{lead}</p>
       <div className="af-choices">
@@ -113,7 +113,7 @@ function Title({ engine, place }: { engine: DockEngine | null; place: Place }) {
       {!engine?.ready && !engine?.error && <p className="af-note" role="status">Loading the spacecraft…</p>}
       <details className="af-tools"><summary>Controls</summary><DockKeys /></details>
       <p className="af-note">{note}</p>
-    </main>
+    </section>
   );
 }
 function DockKeys() {

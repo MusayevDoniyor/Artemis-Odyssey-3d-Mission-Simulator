@@ -265,7 +265,7 @@ export class Engine {
   private onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return;
-    if (this.screen === 'title') startWithSpace(e);
+    if (this.screen === 'title') return startWithSpace(e);
     if (this.screen !== 'flight') return;
     const k = codeOf(e);
     const flightKey = ['Space', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k);

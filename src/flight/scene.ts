@@ -1007,7 +1007,9 @@ class Smoke {
       new THREE.ShaderMaterial({
         uniforms: { uMap: { value: puffTexture() } },
         vertexShader: `attribute vec2 info; varying float vA; varying float vY;
-          void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vA = info.y; vY = position.y; gl_PointSize = min(620.0, info.x * projectionMatrix[1][1] * 480.0 / -mv.z); gl_Position = projectionMatrix*mv; }`,
+          void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vA = info.y; vY = position.y; gl_PointSize = min(620.0, info.x * projectionMatrix[1][1] * 480.0 / -mv.z); gl_Position = projectionMatrix*mv;
+          // A puff that has faded would still cost the graphics card its full size.
+          if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
         fragmentShader: `uniform sampler2D uMap; varying float vA; varying float vY;
           void main(){ vec4 t = texture2D(uMap, gl_PointCoord); float l = mix(0.42, 0.86, gl_PointCoord.y < 0.5 ? 1.0 - gl_PointCoord.y : 0.5); gl_FragColor = vec4(vec3(1.0,0.975,0.94)*l, t.a*vA); }`,
         transparent: true, depthWrite: false,

@@ -1,7 +1,9 @@
 .af .so-tag { position: absolute; left: 0; top: 0; z-index: 1; visibility: hidden; min-height: 0; padding: 2px 4px; border: 0; background: none; color: var(--line); font-size: calc(13px * var(--text)); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 4px #000; }
 .so span.so-tag { color: var(--dim); font-size: calc(12px * var(--text)); pointer-events: none; }
 .so-tag i { position: absolute; left: -12px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: currentColor; }
-.so-list { position: absolute; z-index: 3; left: 24px; top: 24px; bottom: calc(24px + (var(--text) - 1) * 230px); width: 150px; display: grid; align-content: start; gap: 2px; overflow-y: auto; }
+.so-list { position: absolute; z-index: 3; left: 24px; top: 24px; bottom: calc(24px + (var(--text) - 1) * 230px); width: calc(150px + (var(--text) - 1) * 60px); white-space: nowrap; display: grid; align-content: start; gap: 2px; overflow-y: auto; }
+.so-in .so-list { background: var(--plate); outline: 12px solid var(--plate); }
+.so-list h2 { margin: 8px 0 0; padding-left: 12px; font-size: calc(12px * var(--text)); font-weight: 500; color: var(--dim); }
 .so-list a { font-size: calc(13px * var(--text)); margin-bottom: 8px; }
 .af .so-list button { text-align: left; min-height: 32px; font-size: calc(14px * var(--text)); border-color: transparent; }
 .so-card { position: absolute; z-index: 3; right: 24px; top: 24px; width: 290px; max-height: calc(100% - 140px); overflow-y: auto; background: var(--plate); padding: 16px; display: grid; gap: 10px; align-content: start; }

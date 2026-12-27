@@ -83,7 +83,7 @@ export function Report({ title, on, lost, rows, score, children, actions }: { ti
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => sheet.current?.focus(), []);
   return (
-    <main className="af-debrief" ref={sheet} tabIndex={-1}>
+    <section className="af-debrief" ref={sheet} tabIndex={-1}>
       <h2>{title}</h2>
       {children}
       {rows.length > 0 && (
@@ -94,6 +94,6 @@ export function Report({ title, on, lost, rows, score, children, actions }: { ti
       )}
       <Flown on={on} lost={lost} />
       <div className="af-row">{actions}</div>
-    </main>
+    </section>
   );
 }

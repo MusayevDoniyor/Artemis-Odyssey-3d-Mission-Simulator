@@ -1,5 +1,5 @@
 import { limits } from '../game/level';
-import { hint, Key, KeyName } from '../game/keys';
+import { codeOf, hint, Key, KeyName } from '../game/keys';
 import { PhotoButton } from '../game/PhotoBar';
 import { MissionsLink, SettingsButton, SoundButton } from '../game/SettingsWindow';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -281,6 +281,38 @@ function Nudge({ children, onNudge, label }: { children: ReactNode; onNudge: () 
   );
 }
 
+/** Runs these while their key is down; the ones in `held` repeat, slowly at first. */
+function useKeys(jobs: Record<string, (() => void) | undefined>, held: string[]) {
+  const now = useRef(jobs);
+  now.current = jobs;
+  useEffect(() => {
+    let timer = 0;
+    let key = '';
+    const stop = () => { window.clearTimeout(timer); key = ''; };
+    const down = (e: KeyboardEvent) => {
+      const code = codeOf(e);
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || !now.current[code]) return;
+      stop();
+      const run = (wait: number) => {
+        now.current[code]?.();
+        if (held.includes(code)) timer = window.setTimeout(() => run(70), wait);
+      };
+      key = code;
+      run(380);
+    };
+    const up = (e: KeyboardEvent) => { if (codeOf(e) === key) stop(); };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', stop);
+    return () => {
+      stop();
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', stop);
+    };
+  }, []);
+}
+
 function Verdict({ label, value, good, note }: { label: string; value: string; good: boolean | null; note?: string }) {
   return (
     <div className={`af-verdict ${good === null ? '' : good ? 'good' : 'bad'}`}>
@@ -355,6 +387,18 @@ function OrbitPanel({ engine }: { engine: Engine }) {
   const locked = m.burning || m.delivered > 0;
   const editable = burnable && !m.burning;
   const cadet = m.assist === 'cadet';
+  const askHouston = () => setFailed(!engine.houston());
+  const sooner = () => plan && change({ t: Math.max(f.t + 60, plan.t - 60) });
+  const later = () => plan && change({ t: plan.t + 60 });
+  const byHand = editable && !cadet && !engine.paused;
+  const tuning = byHand && plan && !locked;
+  useKeys({
+    ...(byHand && { KeyG: () => (plan ? engine.setPlan(null) : engine.draft()), KeyE: askHouston }),
+    ...(tuning && {
+      KeyW: () => nudge(1), KeyS: () => nudge(-1), KeyR: later, KeyF: sooner,
+      KeyV: () => setAxis(axis === 'prograde' ? 'radial' : 'prograde'), KeyC: () => setSize(STEPS_DV[(STEPS_DV.indexOf(size) + 1) % STEPS_DV.length]),
+    }),
+  }, ['KeyW', 'KeyS', 'KeyR', 'KeyF']);
   const move = engine.nextMove();
   const next = m.nextEvent();
   const calm = !plan && onCourse(m, m.prediction);
@@ -371,13 +415,13 @@ function OrbitPanel({ engine }: { engine: Engine }) {
         )}
         {burnable && !plan && !cadet && (
           <div className="af-row">
-            <button className={calm ? 'af-quiet' : 'af-go'} onClick={() => engine.draft()}>Plan a burn</button>
+            <button className={calm ? 'af-quiet' : 'af-go'} onClick={() => engine.draft()}>Plan a burn <Key of="G" /></button>
           </div>
         )}
         {editable && !cadet && (
           <div className="af-row">
-            <button className="af-quiet" onClick={() => setFailed(!engine.houston())}>Ask Houston <small>−2 points</small></button>
-            {plan && <button className="af-quiet" onClick={() => engine.setPlan(null)}>Discard</button>}
+            <button className="af-quiet" onClick={askHouston}>Ask Houston <Key of="E" /> <small>−2 points</small></button>
+            {plan && <button className="af-quiet" onClick={() => engine.setPlan(null)}>Discard <Key of="G" /></button>}
           </div>
         )}
         {failed && <p className="af-note" role="status">Houston has no solution from here. Try another burn point.</p>}
@@ -398,10 +442,11 @@ function OrbitPanel({ engine }: { engine: Engine }) {
             </div>
             <div className="af-when">
               <span>Burn in</span><b>{clock(plan.t - f.t)}</b>
-              <Nudge label="One minute earlier" onNudge={() => change({ t: Math.max(f.t + 60, plan.t - 60) })}>−1m</Nudge>
-              <Nudge label="One minute later" onNudge={() => change({ t: plan.t + 60 })}>+1m</Nudge>
+              <Nudge label="One minute earlier" onNudge={sooner}>−1m</Nudge>
+              <Nudge label="One minute later" onNudge={later}>+1m</Nudge>
               <Nudge label="One hour later" onNudge={() => change({ t: plan.t + 3600 })}>+1h</Nudge>
             </div>
+            {!cadet && <p className="af-note">{hint('{W} {S} change it, {V} direction, {C} step, {R} {F} time')}</p>}
             {next && !cadet && planDeltaV(plan) > 0 && (
               <button className={onCourse(m, engine.planned?.prediction ?? null) ? 'af-go' : 'af-quiet'} disabled={m.warpTarget !== null} onClick={() => engine.jump()}>
                 {m.warpTarget !== null ? 'On the way' : 'Go to ignition'} <Key of="N" />
@@ -422,7 +467,7 @@ function OrbitPanel({ engine }: { engine: Engine }) {
           {plan ? <Readout label="Off target" value={`${num(m.pointingError, 1)}°`} alert={m.pointingError > 5} /> : <Readout label="Fuel left" value={`${num(m.deltaVLeft)} m/s`} />}
         </div>
         {m.warpTarget !== null ? (
-          <p className="af-travel" role="status">{plan ? 'Flying to the burn point' : `Flying on. ${clock(m.warpTarget - f.t)} to go`}</p>
+          <p className="af-travel" role={plan ? 'status' : undefined}>{plan ? 'Flying to the burn point' : `Flying on. ${clock(m.warpTarget - f.t)} to go`}</p>
         ) : move ? (
           <button className="af-action ready" onClick={() => { move.run(); }}>{move.label} <kbd>Space</kbd></button>
         ) : plan && planDeltaV(plan) > 0 ? (

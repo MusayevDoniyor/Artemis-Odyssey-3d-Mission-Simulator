@@ -26,7 +26,9 @@ export default function FlightApp() {
   useEffect(() => {
     let e: Engine | null = null;
     let gone = false;
-    const watch = new ResizeObserver(() => e?.scene.resize(gl.current!.clientWidth, gl.current!.clientHeight));
+    const watch = new ResizeObserver(() => {
+      if (gl.current) e?.scene.resize(gl.current.clientWidth, gl.current.clientHeight);
+    });
     engineFile.then(({ Engine }) => {
       if (gone) return;
       e = new Engine(gl.current!, map.current!, redraw);
@@ -55,10 +57,10 @@ export default function FlightApp() {
   const title = !engine || engine.screen === 'title';
 
   return (
-    <div className={`af ${engine?.ready ? '' : 'af-wait'}`} ref={stage}>
+    <main className={`af ${engine?.ready ? '' : 'af-wait'}`} ref={stage}>
       {title && <img className="af-poster" src="/assets/posters/home.webp" alt="" />}
-      <canvas ref={gl} className={main === 'ship' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Spacecraft view" />
-      <canvas ref={map} className={main === 'map' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Orbit map" />
+      <canvas role="img" ref={gl} className={main === 'ship' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Spacecraft view" />
+      <canvas role="img" ref={map} className={main === 'map' ? 'af-main' : showBoth ? 'af-inset' : 'af-hidden'} aria-label="Orbit map" />
       {showBoth && (
         <button className="af-swap" onClick={() => engine.toggleView()}>
           {engine.view === 'ship' ? 'Open map' : 'Open spacecraft view'} <Key of="M" />
@@ -70,7 +72,7 @@ export default function FlightApp() {
       {engine?.screen === 'briefing' && <Briefing engine={engine} />}
       {engine?.screen === 'flight' && engine.mission.phase !== 'done' && (photo ? <PhotoBar photo={photo} /> : <Suspense><Hud engine={engine} /></Suspense>)}
       {debrief && <Debrief engine={engine} />}
-    </div>
+    </main>
   );
 }
 
@@ -96,7 +98,7 @@ function Title({ engine }: { engine: Engine | null }) {
     return (
       <>
         <button className="gs-back" onClick={() => setPilot(false)}>← All missions</button>
-        <main className="af-title">
+        <section className="af-title">
           <h1>Around the Moon</h1>
           <p className="af-lead">Fly four astronauts around the Moon and bring them home. Real rocket, real distances, real gravity.</p>
           <div className="af-choices">
@@ -117,13 +119,13 @@ function Title({ engine }: { engine: Engine | null }) {
           </div>
           <LevelPicker fact={(r) => `The crew bears ${r.entryG} g on the way home.`} />
           {!ready && !engine?.error && <p className="af-note" role="status">Loading the vehicle…</p>}
-        </main>
+        </section>
       </>
     );
   }
   const top = Math.max(best.cadet ?? 0, best.engineer ?? 0);
   return (
-    <main className="af-title af-home">
+    <section className="af-title af-home">
       <h1>Artemis Odyssey</h1>
       <p className="af-lead">Real rockets, real distances, real gravity. Start at the top or go anywhere.</p>
       <div className="af-choices">
@@ -145,7 +147,7 @@ function Title({ engine }: { engine: Engine | null }) {
       <p className="af-note">
         Uses NASA models and maps. Not a NASA product. <a href="?legacy=1">The earlier game</a>
       </p>
-    </main>
+    </section>
   );
 }
 const state = (best: number, stop?: string) => (stop ? `. Saved: ${stop}` : best > 0 ? `. Best ${best}` : '');
@@ -160,7 +162,7 @@ function Briefing({ engine }: { engine: Engine }) {
     ['13 min', 'Enter at 11 km/s and splash down'],
   ];
   return (
-    <main className="af-sheet">
+    <section className="af-sheet">
       <section>
         <h2>Artemis II</h2>
         <svg viewBox="0 0 640 210" className="af-profile" role="img" aria-label="Flight path: a loop around Earth, out behind the Moon and back">
@@ -186,7 +188,7 @@ function Briefing({ engine }: { engine: Engine }) {
         <button className="af-go" onClick={start} autoFocus>Go to the pad</button>
         <button className="af-quiet" onClick={() => engine.title()}>Back</button>
       </section>
-    </main>
+    </section>
   );
 }
 
@@ -202,7 +204,7 @@ function Debrief({ engine }: { engine: Engine }) {
   }, [engine]);
   const days = m.time / 86_400;
   return (
-    <main className="af-debrief" ref={panel} tabIndex={-1}>
+    <section className="af-debrief" ref={panel} tabIndex={-1}>
       <h2>{loss ? loss.title : 'Home safe'}</h2>
       {loss ? (
         <>
@@ -244,6 +246,6 @@ function Debrief({ engine }: { engine: Engine }) {
         <button className={loss && engine.retry ? 'af-quiet' : 'af-go'} onClick={() => { engine.brief(m.assist); engine.fly(); }}>Fly from the pad</button>
         <button className="af-quiet" onClick={() => engine.title()}>Title</button>
       </div>
-    </main>
+    </section>
   );
 }

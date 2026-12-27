@@ -394,7 +394,8 @@ export class MoonEngine {
   // ------------------------------------------------------------ input
 
   private onKeyDown = (e: KeyboardEvent) => {
-    if (this.screen === 'title') startWithSpace(e);
+    // The key that starts the mission gives no order yet.
+    if (this.screen === 'title') return startWithSpace(e);
     if (e.ctrlKey || e.metaKey || e.altKey || this.screen !== 'flight') return;
     const k = codeOf(e);
     if (this.paused && k !== 'Escape' && k !== 'KeyP') return;

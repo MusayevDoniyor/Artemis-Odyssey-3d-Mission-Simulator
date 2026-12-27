@@ -18,9 +18,9 @@ export default function MoonApp({ mode, world }: { mode: Mode; world: string | n
   useEffect(() => { document.title = `Artemis Odyssey: ${TITLES[mode]}`; }, [mode]);
 
   return (
-    <div className={`af ${engine?.ready ? '' : 'af-wait'}`}>
+    <main className={`af ${engine?.ready ? '' : 'af-wait'}`}>
       {mode !== 'free' && engine?.screen !== 'flight' && <img className="af-poster" src={`/assets/posters/${mode}.webp`} alt="" />}
-      <canvas ref={canvas} className="af-main" aria-label="View of the craft and the ground" />
+      <canvas role="img" ref={canvas} className="af-main" aria-label="View of the craft and the ground" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {mode === 'free'
         ? engine?.screen === 'title' && <Atlas engine={engine} world={world} />
@@ -28,7 +28,7 @@ export default function MoonApp({ mode, world }: { mode: Mode; world: string | n
       {engine?.screen === 'flight' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
       {engine?.curtain && <div className="am-curtain" role="status"><p>{engine.curtain}</p></div>}
-    </div>
+    </main>
   );
 }
 
@@ -49,7 +49,7 @@ function Title({ engine, mode }: { engine: MoonEngine | null; mode: 'moon' | 'ma
   const [{ best, checkpoint }] = useState(() => loadSaved(mode));
   const text = INTRO[mode];
   return (
-    <main className="af-title">
+    <section className="af-title">
       <h1>{text.title}</h1>
       <p className="af-lead">{text.lead}</p>
       <div className="af-choices">
@@ -72,7 +72,7 @@ function Title({ engine, mode }: { engine: MoonEngine | null; mode: 'moon' | 'ma
         <MoonKeys />
       </details>
       <p className="af-note">{text.note}</p>
-    </main>
+    </section>
   );
 }
 
@@ -85,7 +85,7 @@ function Debrief({ engine }: { engine: MoonEngine }) {
   useEffect(() => panel.current?.focus(), []);
   const s = m.surface;
   return (
-    <main className="af-debrief" ref={panel} tabIndex={-1}>
+    <section className="af-debrief" ref={panel} tabIndex={-1}>
       <h2>{loss ? loss.title : moon ? 'Back at Orion' : 'The samples are ready'}</h2>
       {loss ? (
         <>
@@ -117,6 +117,6 @@ function Debrief({ engine }: { engine: MoonEngine }) {
         <button className="af-quiet" onClick={() => engine.title()}>{engine.mode === 'free' ? 'Choose another world' : 'Title'}</button>
         {!loss && <a href="/">All missions</a>}
       </div>
-    </main>
+    </section>
   );
 }

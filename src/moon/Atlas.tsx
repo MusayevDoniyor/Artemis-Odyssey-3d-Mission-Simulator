@@ -39,7 +39,7 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
     setAt(ATLAS[next].places[0]);
   };
   return (
-    <main className="am-atlas">
+    <section className="am-atlas">
       <nav aria-label="Worlds">
         <a className="am-back" href="/">← All missions</a>
         <h1>Free flight</h1>
@@ -91,6 +91,6 @@ export function Atlas({ engine, world: first }: { engine: MoonEngine; world: str
         <details className="af-tools"><summary>Controls</summary><MoonKeys /></details>
         <p className="af-note">Large shapes of the ground are measured from space. Details smaller than a few kilometres are generated. The ship is invented.</p>
       </section>
-    </main>
+    </section>
   );
 }

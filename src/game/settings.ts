@@ -25,7 +25,8 @@ export interface Settings {
 export const TEXT_SIZES = [1, 1.15, 1.3];
 
 const KEY = 'artemisWorlds.settings';
-export const DEFAULTS: Settings = { muted: false, music: 0.5, sound: 0.7, quality: 'auto', mouse: 1, invert: false, shake: true, fps: false, text: 1, keys: {}, level: 'normal' };
+/** The view does not shake for people who asked their system for less motion, until they turn it on. */
+export const DEFAULTS: Settings = { muted: false, music: 0.5, sound: 0.7, quality: 'auto', mouse: 1, invert: false, shake: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, fps: false, text: 1, keys: {}, level: 'normal' };
 
 /** Takes only sound values from what was stored; the rest stays normal. */
 export function readSettings(raw: string | null): Settings {

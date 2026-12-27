@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import './phone.css';
 
 /** Pull of gravity compared with the ground on Earth. */
@@ -29,7 +29,7 @@ export default function PhoneApp() {
       <section>
         <h2>What would you weigh out there?</h2>
         <label>On Earth <output>{mass} kg</output><input type="range" min="20" max="150" value={mass} aria-label="Your weight on Earth in kilograms" onChange={(e) => setMass(Number(e.target.value))} /></label>
-        <dl>{WORLDS.map(([name, g]) => <div key={name}><dt>{name}</dt><i style={{ width: `${(g / 2.53) * 100}%` }} /><dd>{(mass * g).toFixed(mass * g < 10 ? 1 : 0)} kg</dd></div>)}</dl>
+        <dl>{WORLDS.map(([name, g]) => <div key={name} style={{ '--pull': `${(g / 2.53) * 100}%` } as CSSProperties}><dt>{name}</dt><dd>{(mass * g).toFixed(mass * g < 10 ? 1 : 0)} kg</dd></div>)}</dl>
         <p>A bathroom scale would show this. You stay the same, the pull changes.</p>
       </section>
       <section>

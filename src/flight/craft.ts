@@ -120,7 +120,7 @@ export function sections(root: THREE.Object3D): (name: string) => void {
 export function fuse(root: THREE.Object3D): void {
   const sets = new Map<string, THREE.Mesh[]>();
   for (const o of root.children) {
-    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material) || o.children.length) continue;
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || Array.isArray(o.material) || o.children.length) continue;
     const key = `${o.material.uuid} ${o.userData.part ?? ''} ${o.castShadow}`;
     sets.set(key, [...(sets.get(key) ?? []), o]);
   }
@@ -136,6 +136,7 @@ export function fuse(root: THREE.Object3D): void {
     const joined = new THREE.Mesh(one, set[0].material);
     joined.castShadow = set[0].castShadow;
     joined.receiveShadow = set[0].receiveShadow;
+    joined.renderOrder = set[0].renderOrder;
     joined.userData.part = set[0].userData.part;
     root.remove(...set);
     root.add(joined);
@@ -232,6 +233,7 @@ function buildBooster(m: Mats, side: 1 | -1) {
   const r = DIM.srbR;
   g.add(tube(r, r, 3.2, 47.6, m.booster));
   g.add(lathe([[2.62, 0.3], [2.62, 0.7], [r + 0.02, 3.3]], m.paint));
+  g.add(disc(r, 3.2, m.dark, false));
   const nozzle = bell(1.85, 0.75, 2.2, m.nozzle);
   nozzle.position.y = -0.9;
   g.add(nozzle);
@@ -253,6 +255,7 @@ function buildBooster(m: Mats, side: 1 | -1) {
   const plume = makePlume(2.5, 105, 0xfff0c4, 0xff7a1c);
   plume.mesh.position.y = -0.9;
   g.add(plume.mesh);
+  fuse(g);
   g.position.z = side * DIM.srbZ;
   return { group: g, plume };
 }
@@ -284,6 +287,8 @@ function buildCore(m: Mats, rs25: THREE.Object3D, look: Livery) {
   label(look, low, [0.9, -2.36], { text: look.text }, 0.85);
   label(look, high, [0.6, -2.4], { flag: true, emblem: true }, 1.4);
   g.add(lathe([[R, DIM.coreTop - 0.4], [R + 0.05, DIM.coreTop - 0.2], [R, DIM.coreTop]], m.paint));
+  // The end of the oxygen tank, seen once the upper stage has left.
+  g.add(lathe([[R - 0.02, 60.4], [R * 0.86, 61], [R * 0.5, 61.6], [0, 61.8]], m.foam));
   // Corrugated intertank.
   const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 6.4, 6), m.intertank, 128);
   const mat = new THREE.Matrix4();
@@ -326,6 +331,7 @@ function buildCore(m: Mats, rs25: THREE.Object3D, look: Livery) {
     g.add(p.mesh);
     plumes.push(p);
   }
+  fuse(g);
   return { group: g, plumes };
 }
 
@@ -350,9 +356,12 @@ function buildUpper(m: Mats, skin: THREE.Material) {
   rl10.position.y = 62.2;
   g.add(rl10);
   g.add(lathe([[2.55, DIM.upperTop], [2.62, DIM.upperTop + 0.2], [2.6, DIM.adapterTop]], m.white));
+  // The end of the hydrogen tank, seen once Orion has left.
+  g.add(lathe([[2.54, 74.1], [2.1, 74.5], [1.2, 74.8], [0, 74.9]], skin));
   const plume = makePlume(1, 22, 0xe6efff, 0x5a7cff);
   plume.mesh.position.y = 62.2;
   g.add(plume.mesh);
+  fuse(g);
   return { group: g, plume };
 }
 
@@ -424,9 +433,11 @@ export function buildServiceModule(m: Mats) {
     const wing = new THREE.Group();
     wing.add(strut(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 0, 0), 0.07, m.steel));
     for (let k = 0; k < 3; k++) {
-      const panel = mesh(new THREE.BoxGeometry(2.05, 0.05, 1.9), [m.dark, m.dark, m.cells, m.dark, m.dark, m.dark] as unknown as THREE.Material);
-      panel.position.x = 2 + k * 2.15;
-      wing.add(panel);
+      const panel = mesh(new THREE.BoxGeometry(2.05, 0.05, 1.9), m.dark);
+      const cells = mesh(new THREE.PlaneGeometry(2.05, 1.9), m.cells, 0.03);
+      cells.rotation.x = -Math.PI / 2;
+      panel.position.x = cells.position.x = 2 + k * 2.15;
+      wing.add(panel, cells);
       wing.add(strut(new THREE.Vector3(0.97 + k * 2.15, 0, -0.7), new THREE.Vector3(0.97 + k * 2.15, 0, 0.7), 0.05, m.steel));
       // Frame and ribs on the back.
       for (const z of [-0.93, -0.31, 0.31, 0.93]) {
@@ -474,6 +485,7 @@ export function buildAbortTower(m: Mats) {
     n.rotation.set(Math.sin(a) * -0.5, 0, Math.cos(a) * 0.5);
     g.add(n);
   }
+  fuse(g);
   return g;
 }
 

@@ -92,7 +92,8 @@ export default function HangarApp({ open }: { open: string | null }) {
       setKit({ m, crew, suit: suit.scene });
     }, () => live && setError('The models could not be loaded. Check your connection and reload the page.'));
     const fit = () => {
-      const { clientWidth: w, clientHeight: h } = canvas.current!;
+      if (!canvas.current) return;
+      const { clientWidth: w, clientHeight: h } = canvas.current;
       s.resize(w, h);
       if (w > 900) s.setRoom(230, 330, 70, 120);
       else s.setRoom(0, 0, 110, h * 0.45);
@@ -209,16 +210,17 @@ export default function HangarApp({ open }: { open: string | null }) {
   const groups = [...new Set(ITEMS.map((i) => i.group))];
   const question = quiz?.left[0] ? exhibit?.parts.find((p) => p.id === quiz.left[0])?.ask : null;
   return (
-    <div className="af ha">
-      <canvas ref={canvas} className="af-main" aria-label={`Model: ${own ? 'your rocket' : it!.name}`} />
+    <main className="af ha">
+      <canvas role="img" ref={canvas} className="af-main" aria-label={`Model: ${own ? 'your rocket' : it!.name}`} />
       {error && <p className="af-error" role="alert">{error}</p>}
+      <h1 className="sr-only">Hangar</h1>
       <nav className="ha-list" aria-label="Models">
         <a href="/">← All missions</a>
         <SettingsButton />
         <button className="ha-own" aria-pressed={own} onClick={() => go('own')}>Build your own</button>
         {groups.map((g) => (
           <div key={g}>
-            <h3>{g}</h3>
+            <h2>{g}</h2>
             {ITEMS.filter((i) => i.group === g).map((i) => <button key={i.id} aria-pressed={i.id === item} onClick={() => go(i.id)}>{i.name}</button>)}
           </div>
         ))}
@@ -231,7 +233,7 @@ export default function HangarApp({ open }: { open: string | null }) {
           ))}
         </>
       )}
-      <aside className="ha-card" aria-live="polite">
+      <section className="ha-card" aria-label="About the model" aria-live="polite">
         {quiz ? (
           <>
             <h2>Find the part</h2>
@@ -269,7 +271,7 @@ export default function HangarApp({ open }: { open: string | null }) {
             {!spec && !(look && painting) && <p className="af-note">Click any part to learn what it does.</p>}
           </>
         )}
-      </aside>
+      </section>
       <section className="af-panel ha-bar">
         <label>Whole<input type="range" min="0" max="1" step="0.01" value={apart} aria-label="Take apart" onChange={(e) => setApart(Number(e.target.value))} />Apart</label>
         <button onClick={() => setApart(apart > 0.5 ? 0 : 1)}>{apart > 0.5 ? 'Put together' : 'Take apart'} <kbd>Space</kbd></button>
@@ -277,7 +279,7 @@ export default function HangarApp({ open }: { open: string | null }) {
         {spec ? <a className="af-action ready" href={`?mission=launch&rocket=${spec.id}`}>Launch it</a> : <a className="af-action ready" href={it!.play![1]}>{it!.play![0]}</a>}
       </section>
       {!exhibit && !error && <p className="ha-wait" role="status">Rolling the model in…</p>}
-    </div>
+    </main>
   );
 }
 

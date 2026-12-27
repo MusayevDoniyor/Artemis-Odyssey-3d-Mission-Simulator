@@ -25,13 +25,13 @@ export default function LaunchApp({ rocket }: { rocket: string | null }) {
   const { canvas, engine } = useEngine((c, redraw) => new LaunchEngine(c, rocketById(rocket), redraw), rocket);
   useEffect(() => { document.title = `Artemis Odyssey: launch ${rocketById(rocket).name}`; }, [rocket]);
   return (
-    <div className={`af ${engine?.ready ? '' : 'af-wait'}`}>
-      <canvas ref={canvas} className="af-main" aria-label="Rocket on its launch pad" />
+    <main className={`af ${engine?.ready ? '' : 'af-wait'}`}>
+      <canvas role="img" ref={canvas} className="af-main" aria-label="Rocket on its launch pad" />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {(!engine || engine.screen === 'title') && <Title engine={engine} rocket={rocket} />}
       {engine?.screen === 'flight' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
-    </div>
+    </main>
   );
 }
 
@@ -40,7 +40,7 @@ function Title({ engine, rocket }: { engine: LaunchEngine | null; rocket: string
   const best = bestOf(spec.id);
   const weak = thrustToWeight(spec) < 1.02;
   return (
-    <main className="af-title">
+    <section className="af-title">
       <h1>{spec.name === 'Your rocket' ? 'Launch your rocket' : `Launch ${spec.name}`}</h1>
       <p className="af-lead">{num(liftoffMass(spec) / 1000)} tonnes on the pad, {num(spec.load.mass / 1000, 1)} of them to orbit. The rest is there to get it moving.</p>
       <div className="af-choices">
@@ -56,7 +56,7 @@ function Title({ engine, rocket }: { engine: LaunchEngine | null; rocket: string
       </details>
       <details className="af-tools"><summary>Controls</summary><Keys /></details>
       <p className="af-note">Masses and thrusts are rounded public figures{spec.rough && `; those of ${spec.name} are estimates`}. The launch site is NASA’s pad 39B for every rocket. Not a NASA product.</p>
-    </main>
+    </section>
   );
 }
 function Keys() {

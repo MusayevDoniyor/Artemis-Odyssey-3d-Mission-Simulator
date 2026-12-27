@@ -184,7 +184,7 @@ export function Settings() {
   };
   return (
     <>
-      {new URLSearchParams(window.location.search).has('mission') && <a className="gs-back" href="/">← All missions</a>}
+      {new URLSearchParams(window.location.search).has('mission') && <nav aria-label="Game"><a className="gs-back" href="/">← All missions</a></nav>}
       <div className="gs-corner"><SettingsButton /></div>
       {fps && <Fps />}
       {open && (

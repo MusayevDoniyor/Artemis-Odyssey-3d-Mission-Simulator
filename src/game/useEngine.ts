@@ -12,7 +12,10 @@ export function useEngine<E extends Engine>(make: (canvas: HTMLCanvasElement, re
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     let e: E | null = null;
-    const watch = new ResizeObserver(() => e?.scene.resize(canvas.current!.clientWidth, canvas.current!.clientHeight));
+    const watch = new ResizeObserver(() => {
+      // It also fires when the page is taken away.
+      if (canvas.current) e?.scene.resize(canvas.current.clientWidth, canvas.current.clientHeight);
+    });
     const wait = setTimeout(() => {
       e = make(canvas.current!, redraw);
       setEngine(e);

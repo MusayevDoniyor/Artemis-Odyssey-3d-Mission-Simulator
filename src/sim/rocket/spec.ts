@@ -101,7 +101,7 @@ export const ROCKETS: RocketSpec[] = [
       { name: 'Core stage', d: 5.4, h: 32, dry: 23 * t, prop: 154 * t, thrust: 1_370 * kN, sea: 960 * kN, isp: 431, engines: 1, bell: 1.25, low: 1, fuel: 'hydrogen' },
       { name: 'Upper stage', d: 5.4, h: 10, dry: 6 * t, prop: 31 * t, thrust: 180 * kN, sea: 0, isp: 457, engines: 1, bell: 1.1, low: 1, fuel: 'hydrogen' },
     ],
-    load: { name: '32 internet satellites', kind: 'fairing', mass: 16 * t, d: 5.4, h: 20 }, shed: 2.6 * t, paint: [0xe4dac4, 0xefeee9, 0xefeee9],
+    load: { name: '32 internet satellites', kind: 'fairing', mass: 18 * t, d: 5.4, h: 20 }, shed: 2.6 * t, paint: [0xe4dac4, 0xefeee9, 0xefeee9],
   },
   {
     id: 'longmarch', name: 'Long March 5', maker: 'CALT', about: 'China’s heavy rocket. It sent Chang’e 5 to the Moon and Tianwen-1 to Mars.',

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DECK_HEIGHT, loadCrewModule, materials, mesh, strut } from '../flight/craft';
+import { DECK_HEIGHT, fuse, loadCrewModule, materials, mesh, strut } from '../flight/craft';
 import { Fireball, FlightScene } from '../flight/scene';
 import { loadLivery } from '../hangar/livery';
 import { loadFlag } from '../hangar/flags';
@@ -85,6 +85,7 @@ export class RocketScene extends FlightScene {
       const a = ((i + 0.5) / 8) * Math.PI * 2;
       g.add(strut(v(Math.cos(a) * (hole + 5), -2, Math.sin(a) * (hole + 5)), v(Math.cos(a) * (hole + 6), -DECK_HEIGHT - 1, Math.sin(a) * (hole + 6)), 0.8, this.m.dark));
     }
+    fuse(g);
     return g;
   }
   /** Bottom of what is still flying, metres above the first engines. */

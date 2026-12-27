@@ -50,7 +50,9 @@ export default function DiveApp({ world }: { world: string | null }) {
     document.title = `Artemis Odyssey: ${GIANTS[id].name}`;
     const e = new DiveEngine(canvas.current!, id, redraw);
     setEngine(e);
-    const watch = new ResizeObserver(() => e.scene.resize(canvas.current!.clientWidth, canvas.current!.clientHeight));
+    const watch = new ResizeObserver(() => {
+      if (canvas.current) e.scene.resize(canvas.current.clientWidth, canvas.current.clientHeight);
+    });
     watch.observe(canvas.current!);
     return () => {
       watch.disconnect();
@@ -59,19 +61,19 @@ export default function DiveApp({ world }: { world: string | null }) {
   }, [id]);
   const m = engine?.mission;
   return (
-    <div className="af">
-      <canvas ref={canvas} className="af-main" aria-label={`A probe at ${GIANTS[id].name}`} />
+    <main className="af">
+      <canvas role="img" ref={canvas} className="af-main" aria-label={`A probe at ${GIANTS[id].name}`} />
       {engine?.error && <p className="af-error" role="alert">{engine.error}</p>}
       {engine?.screen === 'title' && <Title engine={engine} id={id} />}
       {engine?.screen === 'flight' && m && m.step !== 'done' && (engine.scene.photo.on ? <PhotoBar photo={engine.scene.photo} /> : <Hud engine={engine} m={m} step={m.step} />)}
       {engine?.screen === 'debrief' && <Debrief engine={engine} />}
-    </div>
+    </main>
   );
 }
 
 function Title({ engine, id }: { engine: DiveEngine; id: GiantId }) {
   return (
-    <main className="af-title af-home">
+    <section className="af-title af-home">
       <h1>{GIANTS[id].name}</h1>
       <p className="af-lead">{LINES[id]}</p>
       <div className="af-choices">
@@ -84,7 +86,7 @@ function Title({ engine, id }: { engine: DiveEngine; id: GiantId }) {
       </div>
       <LevelPicker fact={(r) => `The probe is built for ${Math.round(GIANTS[id].maxG * r.probe)} g.`} />
       <p className="af-note">Air pressure, temperature and gravity follow NASA’s fact sheets. Cloud depths come from models. Not a NASA product. <a href="?mission=free">Other worlds</a></p>
-    </main>
+    </section>
   );
 }
 function Keys() {

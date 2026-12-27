@@ -1,7 +1,7 @@
 .ha-list { position: absolute; z-index: 3; left: 24px; top: 24px; bottom: 24px; width: 190px; overflow-y: auto; display: grid; align-content: start; gap: 14px; }
 .ha-list a { font-size: calc(13px * var(--text)); }
 .ha-list div { display: grid; gap: 2px; }
-.af .ha-list h3 { font-size: calc(13px * var(--text)); font-weight: 400; color: var(--dim); padding-bottom: 3px; }
+.af .ha-list h2 { font-size: calc(13px * var(--text)); line-height: inherit; letter-spacing: 0; font-weight: 400; color: var(--dim); padding-bottom: 3px; }
 .af .ha-list button { text-align: left; min-height: 32px; font-size: calc(14px * var(--text)); border-color: transparent; }
 .af .ha-list .ha-own { border-color: var(--rule); font-weight: 700; }
 .ha-card { position: absolute; z-index: 3; right: 24px; top: 24px; width: 300px; max-height: calc(100% - 140px); overflow-y: auto; background: var(--plate); padding: 16px; display: grid; gap: 10px; align-content: start; }
@@ -44,7 +44,7 @@
   .ha-list { left: 0; right: 0; top: 0; bottom: auto; width: auto; display: flex; gap: 6px; padding: 10px; overflow-x: auto; align-items: center; background: var(--plate); }
   .ha-list a, .ha-list button { flex: none; white-space: nowrap; }
   .ha-list div { display: flex; flex: none; }
-  .af .ha-list h3 { display: none; }
+  .af .ha-list h2 { display: none; }
   .ha-card { left: 0; right: 0; top: auto; bottom: 64px; width: auto; max-height: 34vh; padding: 12px; }
   .ha-bar { left: 0; right: 0; bottom: 0; gap: 6px; padding: 8px; flex-wrap: nowrap; }
   .af .ha-label { font-size: calc(9px * var(--text)); min-height: 17px; padding: 0 4px; }
